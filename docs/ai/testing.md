@@ -2,10 +2,12 @@
 
 ## Where and how
 
-- Tests live in [`tests/`](../../tests/), one `test_<module>.py` per package module, and run with `pytest`
+- Tests live in [`tests/`](../../tests/), organized by package module (`test_<module>.py`; authentication has a
+  second file, `test_signature_auth.py`, for the signature and private key paths), and run with `pytest`
   (with `pytest-mock`'s `mocker`). Plain test functions with fixtures; a few older ones are `unittest`
   classes.
-- Every test builds its client on the test venue with dummy credentials, in a fixture at the top of the file:
+- A test that needs a client builds it on the test venue with dummy credentials, in a fixture at the top of the
+  file:
   [`tests/test_trading.py:9-28`](../../tests/test_trading.py#L9-L28) (a simulated and a live client).
 - **No unit test touches the network.** Mock at the `_request` boundary and assert on the paths and payloads it
   was called with: [`record_requests`, `tests/test_trading.py:31`](../../tests/test_trading.py#L31) and the helpers
@@ -16,8 +18,8 @@
 - Simulated mode is tested by asserting that no request was recorded, and that the result has the live shape.
 - Tests that depend on the machine are pinned: month names are rendered under the C locale
   ([`tests/test_market_data.py:15-21`](../../tests/test_market_data.py#L15-L21)).
-- Test through the public methods; a private method is patched, not called, unless it is the request layer
-  itself.
+- Prefer the public methods. Call a private helper only when it is the unit under test, as the request layer and
+  the order path are ([`tests/test_trading.py:47`](../../tests/test_trading.py#L47)).
 
 ## Live tests
 

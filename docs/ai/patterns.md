@@ -15,9 +15,11 @@ list; never copy the second, and remove an anti-pattern only in a pull request o
   [`get_base_currency`, `market_data.py:226`](../../deribit_wrapper/market_data.py#L226).
 - **Optional parameters go in the payload only when given**:
   [`account_management.py:145-147`](../../deribit_wrapper/account_management.py#L145-L147).
-- **Lists come back as `pandas.DataFrame`, single objects as `dict`**:
+- **Tabular collections come back as `pandas.DataFrame`, single objects as `dict`**:
   [`list_api_keys`, `account_management.py:125`](../../deribit_wrapper/account_management.py#L125) against
-  [`get_instrument`, `market_data.py:218`](../../deribit_wrapper/market_data.py#L218). A caller who wants names only
+  [`get_instrument`, `market_data.py:218`](../../deribit_wrapper/market_data.py#L218). A few methods return the raw
+  list on purpose, with the type saying so (`get_currencies` returns `list[dict]`, `get_subaccounts_with_portfolio`
+  `list[dict]`), and others build their `DataFrame` on it (`currencies`). A caller who wants names only
   asks with `as_list=True`, typed with `@overload` so the return type follows the flag:
   [`market_data.py:153-191`](../../deribit_wrapper/market_data.py#L153-L191).
 - **Fan-out over currencies**: `currency=None` means every currency of the venue (`self.currencies`), a string means
@@ -48,12 +50,14 @@ list; never copy the second, and remove an anti-pattern only in a pull request o
 
 ## Simulated mode
 
-Every state-changing trading call checks `self.simulated` before anything else and returns a local result marked
-with `SIMULATION_INFO` ([`trading.py:20`](../../deribit_wrapper/trading.py#L20)), in the same shape as the live
-answer (the same keys per currency), without calling a private endpoint:
+Every state-changing trading call checks `self.simulated` before any private request and returns a local result
+marked with `SIMULATION_INFO` ([`trading.py:20`](../../deribit_wrapper/trading.py#L20)), in the same shape as the
+live answer (the same keys per currency):
 [`close_position`, `trading.py:294-307`](../../deribit_wrapper/trading.py#L294-L307),
-[`cancel_orders`, `trading.py:352-360`](../../deribit_wrapper/trading.py#L352-L360). Public reads that the live
-path also makes (the currency list) are allowed; the comment says so where it happens
+[`cancel_orders`, `trading.py:352-360`](../../deribit_wrapper/trading.py#L352-L360). Argument checks and public
+reads may come first: a simulated order looks up the instrument's kind and price
+([`trading.py:224-235`](../../deribit_wrapper/trading.py#L224-L235)), a simulated cancellation the currency list
+that the live path also reads, and the comment says so where it happens
 ([`trading.py:354-356`](../../deribit_wrapper/trading.py#L354-L356)).
 
 ## Errors, warnings, logging
@@ -109,7 +113,7 @@ Found in the code today. Do not copy them; each one is fixed in a pull request o
    [`market_data.py:148`](../../deribit_wrapper/market_data.py#L148),
    [`account_management.py:406`](../../deribit_wrapper/account_management.py#L406),
    [`trading.py:152`](../../deribit_wrapper/trading.py#L152) and more.
-8. **Python 2 and old typing leftovers**: `from __future__ import absolute_import` in every module, and
+8. **Python 2 and old typing leftovers**: `from __future__ import absolute_import` in most modules, and
    `Optional[X]` mixed with `X | None` in the same signature
    ([`core.py:20-24`](../../deribit_wrapper/core.py#L20-L24)). New code writes `X | None`.
 9. **A demo under `if __name__ == "__main__"`** that prints: [`core.py:41-44`](../../deribit_wrapper/core.py#L41-L44).

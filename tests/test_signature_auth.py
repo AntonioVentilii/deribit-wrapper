@@ -1,11 +1,11 @@
 import hmac
 import hashlib
-import os
-import uuid
+import os  # noqa: F401
+import uuid  # noqa: F401
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock  # noqa: F401
 
-from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
+from cryptography.hazmat.primitives.asymmetric import ed25519, rsa  # noqa: F401
 from cryptography.hazmat.primitives.serialization import (
     PrivateFormat,
     NoEncryption,

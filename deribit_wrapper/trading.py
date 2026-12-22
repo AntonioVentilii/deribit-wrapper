@@ -33,7 +33,7 @@ class Trading(AccountManagement):
     __CLOSE_POSITION = "/private/close_position"
     __GET_MARGINS = "/private/get_margins"
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         client_id: Optional[str] = None,
         client_secret: Optional[str] = None,
@@ -42,7 +42,7 @@ class Trading(AccountManagement):
         auth_method: str = "credentials",
         private_key_password: str | bytes | None = None,
         progress_bar_desc: Optional[str] = None,
-        simulated: bool = True,
+        simulated: bool = True,  # noqa: FBT001, FBT002
     ):
         """Create a trading client; simulated=True disables live order placement."""
         super().__init__(
@@ -140,7 +140,7 @@ class Trading(AccountManagement):
         start: Optional[str | datetime] = None,
         end: Optional[str | datetime] = None,
         currency: Optional[str | list[str]] = None,
-        include_order_data: bool = False,
+        include_order_data: bool = False,  # noqa: FBT001, FBT002
     ) -> pd.DataFrame:
         """Return trades for a period, optionally enriched with order data."""
         start = start or DEFAULT_START
@@ -154,7 +154,8 @@ class Trading(AccountManagement):
         return results
 
     def get_entire_trade_history(
-        self, include_order_data: bool = False
+        self,
+        include_order_data: bool = False,  # noqa: FBT001, FBT002
     ) -> pd.DataFrame:
         """Return the full trade history of the account."""
         return self.get_trade_history(include_order_data=include_order_data)
@@ -196,7 +197,7 @@ class Trading(AccountManagement):
         self,
         uri: str,
         params: dict,
-        handle_error: bool = True,
+        handle_error: bool = True,  # noqa: FBT001, FBT002
         exclude_codes: Optional[list[int]] = None,
     ) -> dict:
         ret = self._request(uri, params)
@@ -210,7 +211,7 @@ class Trading(AccountManagement):
         amount: float | int,
         limit: Optional[float | int] = None,
         label: Optional[str] = None,
-        reduce_only: bool = False,
+        reduce_only: bool = False,  # noqa: FBT001, FBT002
     ) -> dict:
         label = None if label == "" else label
         if amount > 0:
@@ -254,7 +255,7 @@ class Trading(AccountManagement):
         amount: float | int,
         limit: Optional[float | int] = None,
         label: Optional[str] = None,
-        reduce_only: bool = False,
+        reduce_only: bool = False,  # noqa: FBT001, FBT002
     ) -> dict:
         """Place an order after a minimum-size check; placement errors are returned as {'error': ...}."""
         self.check_min_trade_amount([(asset, amount)])
@@ -272,7 +273,7 @@ class Trading(AccountManagement):
         asset: str,
         amount: float | int,
         label: Optional[str] = None,
-        reduce_only: bool = False,
+        reduce_only: bool = False,  # noqa: FBT001, FBT002
     ) -> dict:
         """Place a market order for the given amount."""
         ret = self.order(asset, amount, label=label, reduce_only=reduce_only)

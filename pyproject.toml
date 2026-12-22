@@ -40,6 +40,63 @@ deribit_wrapper = ["py.typed"]
 [tool.mypy]
 files = ["deribit_wrapper"]
 # The package ships py.typed, so annotations are part of the public contract and
-# CI must keep them honest. No error codes are suppressed anywhere: the whole
-# package is type-checked strictly.
+# CI must keep them honest. No error codes are suppressed anywhere.
+strict = true
+# The strict checks the code does not pass yet, set at today's baseline. Each
+# line goes in the pull request that makes the package pass it; never add one.
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_any_generics = false
+warn_return_any = false
+
+[tool.ruff.lint]
+# The quality gate, set at today's code: it only gets stricter. A `noqa` on a
+# line is that line's baseline, removed by the pull request that fixes it;
+# RUF100 fails on a `noqa` that is no longer needed. Never add a `noqa` or
+# raise a limit to get to green: change the code instead.
+# C90 and the PLR limits: no god functions. ERA: no commented-out code.
+# FBT001/FBT002: no boolean flag parameters. The ones in the public API carry a
+# `noqa` and stay, since callers pass them; a new function takes none.
+# PLR1702 (nesting depth) is a preview rule, enabled alone.
+select = [
+    "E",
+    "W",
+    "F",
+    "C90",
+    "PLR0911",
+    "PLR0912",
+    "PLR0913",
+    "PLR0915",
+    "PLR1702",
+    "ERA",
+    "FBT001",
+    "FBT002",
+    "RUF100",
+]
+preview = true
+explicit-preview-rules = true
+# Scripts a person runs by hand against the real API, outside the package;
+# pylint skips them too.
+exclude = ["dev_scripts/*"]
+
+[tool.ruff.lint.per-file-ignores]
+# The `# codeql[...]` lines are CodeQL's alert suppressions, not code; a
+# `noqa` on them could stop CodeQL from reading them.
+"deribit_wrapper/authentication.py" = ["ERA001"]
+
+[tool.ruff.lint.pycodestyle]
+# The formatter wraps at its default of 88; this is for what it cannot wrap,
+# the same limit pylint uses.
+max-line-length = 120
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 10
+max-returns = 5
+max-statements = 30
+max-nested-blocks = 3
 

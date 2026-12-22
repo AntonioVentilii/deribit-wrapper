@@ -107,8 +107,37 @@ jobs:
         run: |
           make docs
 
+  limits:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # these checks read the source, not the interpreter,
+      # so they run once rather than across the matrix
+      - name: Set up Python
+        uses: ./.github/actions/prepare
+        with:
+          python-version: '3.13'
+
+      - name: Ruff
+        run: |
+          make ruff
+
+      - name: Duplication
+        run: |
+          make duplication
+
+      - name: File length
+        run: |
+          make file-length
+
+      - name: Dashes
+        run: |
+          make dashes
+
   checks-pass:
-    needs: [ 'format', 'lint', 'typecheck', 'test', 'docs' ]
+    needs: [ 'format', 'lint', 'typecheck', 'test', 'docs', 'limits' ]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions:

@@ -1,4 +1,4 @@
-.PHONY: lint typecheck check-format format test docs all
+.PHONY: lint ruff typecheck check-format format test docs duplication file-length dashes all
 
 format:
 	ruff format .
@@ -9,6 +9,9 @@ check-format:
 lint:
 	pylint deribit_wrapper
 
+ruff:
+	ruff check .
+
 typecheck:
 	mypy
 
@@ -18,4 +21,13 @@ test:
 docs:
 	pydocstyle deribit_wrapper
 
-all: lint typecheck check-format test docs
+duplication:
+	npx --yes jscpd@5.4.2 .
+
+file-length:
+	bash .github/scripts/check-file-length.sh
+
+dashes:
+	python .github/scripts/check_dashes.py
+
+all: lint ruff typecheck check-format test docs duplication file-length dashes

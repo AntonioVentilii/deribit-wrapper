@@ -22,7 +22,7 @@ def account():
 def record_requests(mocker, client, response=None):
     calls = []
 
-    def fake_request(uri, params, give_results=True):
+    def fake_request(uri, params, give_results=True):  # noqa: FBT002
         calls.append((uri, dict(params)))
         if callable(response):
             return response(uri, dict(params))

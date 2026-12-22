@@ -14,7 +14,7 @@ logging.getLogger("urllib3").setLevel(logging.ERROR)
 class DeribitClient(Trading):
     """Deribit API client combining market data, account management, and trading."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         env: str = "prod",
         client_id: Optional[str] = None,
@@ -23,7 +23,7 @@ class DeribitClient(Trading):
         auth_method: str = "credentials",
         private_key_password: str | bytes | None = None,
         progress_bar_desc: Optional[str] = None,
-        simulated: bool = True,
+        simulated: bool = True,  # noqa: FBT001, FBT002
     ):
         """Create a client; simulated=True keeps orders local instead of sending them."""
         super().__init__(

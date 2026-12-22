@@ -27,7 +27,7 @@ DEFAULT_START = "2000-01-01"
 DEFAULT_END = "now"
 
 
-def from_ts_to_dt(timestamp: int | float, milliseconds: bool = True) -> datetime:
+def from_ts_to_dt(timestamp: int | float, milliseconds: bool = True) -> datetime:  # noqa: FBT001, FBT002
     """Convert an epoch timestamp (ms by default) to a naive UTC datetime."""
     ts = timestamp * 1e9
     if milliseconds:
@@ -37,7 +37,7 @@ def from_ts_to_dt(timestamp: int | float, milliseconds: bool = True) -> datetime
     return dt
 
 
-def from_dt_to_ts(date: str | datetime, milliseconds: bool = True) -> int:
+def from_dt_to_ts(date: str | datetime, milliseconds: bool = True) -> int:  # noqa: FBT001, FBT002
     """Convert a datetime or date string to an epoch timestamp (ms by default); naive inputs are treated as UTC."""
     # naive datetimes are interpreted as UTC, matching from_ts_to_dt and the
     # UTC epoch timestamps used by the Deribit API; the integer nanosecond

@@ -23,13 +23,19 @@ The `Makefile` mirrors what CI runs:
 make format        # auto-format the codebase
 make check-format  # verify formatting (what CI runs)
 make lint          # pylint on the package
+make ruff          # ruff lint rules and size limits (config in pyproject.toml)
+make typecheck     # mypy
 make test          # pytest with coverage
 make docs          # docstring style (pydocstyle)
+make duplication   # copy-paste detection (jscpd, needs Node; config in .jscpd.json)
+make file-length   # files stay under 300 lines, or their current cap
+make dashes        # no em dash, no spaced en dash (rule 14 of docs/ai/code-standard.md)
 make all           # everything CI gates on
 ```
 
-All of these must pass before a PR can merge (the `may-merge` CI job enforces
-it across Python 3.10–3.13).
+All of these must pass before a PR can merge (the `checks-pass` CI job enforces
+it across Python 3.10–3.13). The limits only get stricter: never add a `noqa`,
+a suppression or a higher cap to get to green.
 
 ## Tests
 

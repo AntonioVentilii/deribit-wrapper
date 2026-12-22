@@ -58,7 +58,7 @@ class AccountManagement(MarketData):
     __GET_TRANSACTION_LOG = "/private/get_transaction_log"
     __GET_PORTFOLIO_MARGINS = "/private/get_portfolio_margins"
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         client_id: Optional[str] = None,
         client_secret: Optional[str] = None,
@@ -180,7 +180,7 @@ class AccountManagement(MarketData):
         r = self._request(uri, params)
         return r
 
-    def _get_subaccounts(self, with_portfolio: bool = False) -> list[dict]:
+    def _get_subaccounts(self, with_portfolio: bool = False) -> list[dict]:  # noqa: FBT001, FBT002
         uri = self.__GET_SUBACCOUNTS
         params = {"with_portfolio": with_portfolio}
         r = self._request(uri, params)
@@ -197,7 +197,7 @@ class AccountManagement(MarketData):
         r = self._get_subaccounts(with_portfolio=True)
         return r
 
-    def get_subaccount(self, subaccount_id: int, with_portfolio: bool = False) -> dict:
+    def get_subaccount(self, subaccount_id: int, with_portfolio: bool = False) -> dict:  # noqa: FBT001, FBT002
         """Return the subaccount with the given id, raising if not found."""
         r = self._get_subaccounts(with_portfolio=with_portfolio)
         for subaccount in r:
@@ -240,7 +240,9 @@ class AccountManagement(MarketData):
         return r
 
     def remove_subaccount(
-        self, subaccount_id: int, wait_if_over_limit: bool = False
+        self,
+        subaccount_id: int,
+        wait_if_over_limit: bool = False,  # noqa: FBT001, FBT002
     ) -> dict:
         """Remove a subaccount, optionally waiting out the rate limit."""
         uri = self.__REMOVE_SUBACCOUNT
@@ -289,7 +291,7 @@ class AccountManagement(MarketData):
         self,
         margin_model: MarginModelType,
         subaccount_id: Optional[int] = None,
-        dry_run: bool = False,
+        dry_run: bool = False,  # noqa: FBT001, FBT002
     ) -> pd.DataFrame:
         uri = self.__CHANGE_MARGIN_MODEL
         params: ParamsType = {"margin_model": margin_model, "dry_run": dry_run}
@@ -431,7 +433,9 @@ class AccountManagement(MarketData):
         )
 
     def get_portfolio_margins(
-        self, orders: list[MarketOrderType], add_positions: bool = True
+        self,
+        orders: list[MarketOrderType],
+        add_positions: bool = True,  # noqa: FBT001, FBT002
     ) -> dict:
         """Return portfolio margins for simulated positions, grouped by currency."""
         uri = self.__GET_PORTFOLIO_MARGINS

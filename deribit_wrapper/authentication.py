@@ -44,7 +44,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
     __STATUS = "/public/status"
     __TEST = "/public/test"
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         env: str = "prod",
         client_id: Optional[str] = None,
@@ -142,7 +142,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             self._http_session.close()
             self._http_session = None
 
-    def _request(self, uri: str, params: ParamsType, give_results: bool = True) -> Any:
+    def _request(self, uri: str, params: ParamsType, give_results: bool = True) -> Any:  # noqa: FBT001, FBT002
         data = {"jsonrpc": "2.0", "id": 1, "method": uri, "params": params}
         headers = None
         if uri.startswith("/private"):
@@ -192,7 +192,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         params: ParamsType,
         error_code: int,
         error_data: dict,
-        give_results: bool,
+        give_results: bool,  # noqa: FBT001
     ) -> dict:
         if error_code == 10028:
             return self._handle_too_many_requests(
@@ -218,7 +218,11 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         return {}
 
     def _handle_too_many_requests(
-        self, uri: str, params: ParamsType, error_data: dict, give_results: bool
+        self,
+        uri: str,
+        params: ParamsType,
+        error_data: dict,
+        give_results: bool,  # noqa: FBT001
     ) -> dict:
         wait = error_data.get("wait", 1)
         # codeql[py/clear-text-logging-sensitive-data]
@@ -229,7 +233,11 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         return self._request(uri, params, give_results=give_results)
 
     def _handle_unauthorised(
-        self, uri: str, params: ParamsType, error_data: dict, give_results: bool
+        self,
+        uri: str,
+        params: ParamsType,
+        error_data: dict,
+        give_results: bool,  # noqa: FBT001
     ) -> dict:
         reason = error_data.get("reason")
         if reason == "invalid_token":
@@ -278,7 +286,10 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         return attempts, wait
 
     def _handle_temporarily_unavailable(
-        self, uri: str, params: ParamsType, give_results: bool
+        self,
+        uri: str,
+        params: ParamsType,
+        give_results: bool,  # noqa: FBT001
     ) -> dict:
         max_attempts, wait = self._retry_budget()
         for i in range(max_attempts):
@@ -297,7 +308,10 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         )
 
     def _handle_settlement_in_progress(
-        self, uri: str, params: ParamsType, give_results: bool
+        self,
+        uri: str,
+        params: ParamsType,
+        give_results: bool,  # noqa: FBT001
     ) -> dict:
         max_attempts = 60
         for i in range(max_attempts):
@@ -341,7 +355,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         if self.is_token_expired():
             self.get_new_token()
 
-    def create_new_scope(
+    def create_new_scope(  # noqa: PLR0913
         self,
         session_name: Optional[str] = None,
         account: Optional[ScopeType] = None,
@@ -445,7 +459,9 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         )
 
     def get_new_token(
-        self, use_refresh_token_if_available: bool = True, expires_in: int = 0
+        self,
+        use_refresh_token_if_available: bool = True,  # noqa: FBT001, FBT002
+        expires_in: int = 0,
     ) -> str:
         """Request a new access token, using the refresh token when available."""
         if self._auth_method == "asymmetric":

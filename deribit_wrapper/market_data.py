@@ -73,7 +73,7 @@ class MarketData(Authentication):
     __GET_INSTRUMENT_URI = "/public/get_instrument"
     __GET_MARKET_DATA_HISTORY = "/public/get_tradingview_chart_data"
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         env: str = "prod",
         client_id: Optional[str] = None,
@@ -180,14 +180,14 @@ class MarketData(Authentication):
         self,
         currencies: Optional[str | list[str]] = ...,
         kind: Optional[str] = ...,
-        as_list: bool = ...,
+        as_list: bool = ...,  # noqa: FBT001
     ) -> pd.DataFrame | list[str]: ...
 
     def get_instruments(
         self,
         currencies: Optional[str | list[str]] = None,
         kind: Optional[str] = None,
-        as_list: bool = False,
+        as_list: bool = False,  # noqa: FBT001, FBT002
     ) -> pd.DataFrame | list[str]:
         """Return active and expired instruments, deduplicated and sorted."""
         uri = self.__GET_INSTRUMENTS_URI
@@ -279,11 +279,13 @@ class MarketData(Authentication):
     def get_future_instruments(
         self,
         currencies: Optional[str | list[str]] = ...,
-        as_list: bool = ...,
+        as_list: bool = ...,  # noqa: FBT001
     ) -> pd.DataFrame | list[str]: ...
 
     def get_future_instruments(
-        self, currencies: Optional[str | list[str]] = None, as_list: bool = False
+        self,
+        currencies: Optional[str | list[str]] = None,
+        as_list: bool = False,  # noqa: FBT001, FBT002
     ) -> pd.DataFrame | list[str]:
         """Return future instruments for the given currencies."""
         if as_list:
@@ -318,11 +320,13 @@ class MarketData(Authentication):
     def get_option_instruments(
         self,
         currencies: Optional[str | list[str]] = ...,
-        as_list: bool = ...,
+        as_list: bool = ...,  # noqa: FBT001
     ) -> pd.DataFrame | list[str]: ...
 
     def get_option_instruments(
-        self, currencies: Optional[str | list[str]] = None, as_list: bool = False
+        self,
+        currencies: Optional[str | list[str]] = None,
+        as_list: bool = False,  # noqa: FBT001, FBT002
     ) -> pd.DataFrame | list[str]:
         """Return option instruments for the given currencies."""
         if as_list:

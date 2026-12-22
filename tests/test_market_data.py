@@ -30,7 +30,7 @@ def make_request_mock(mocker, market_data, responses):
     """Patch _request to answer by URI from a dict, recording calls."""
     calls = []
 
-    def fake_request(uri, params, give_results=True):
+    def fake_request(uri, params, give_results=True):  # noqa: FBT002
         calls.append((uri, dict(params)))
         value = responses[uri]
         return value(params) if callable(value) else value

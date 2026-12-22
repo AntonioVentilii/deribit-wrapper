@@ -11,8 +11,8 @@ import sys
 PATTERN = re.compile("\u2014|\\s\u2013\\s")
 SKIPPED = {"CHANGELOG.md"}
 
-# A file with dashes today has its own cap, its count of such lines today; it only
-# goes down, and the entry goes once the file has none.
+# A file with dashes today has its own cap, its count of dashes today; it only goes
+# down, and the entry goes once the file has none.
 CAPS = {"README.md": 10, "CONTRIBUTING.md": 1}
 
 
@@ -39,10 +39,12 @@ def main() -> int:
         if path in SKIPPED:
             continue
         lines = offending_lines(path)
+        # dashes, not lines, so a second one on a line already over is caught too
+        count = sum(len(PATTERN.findall(line)) for _, line in lines)
         cap = CAPS.get(path, 0)
-        if len(lines) > cap:
+        if count > cap:
             print(
-                f"{path} has {len(lines)} lines with an em dash or a spaced en dash, over its limit of {cap}:"
+                f"{path} has {count} em dashes or spaced en dashes, over its limit of {cap}:"
             )
             for n, line in lines:
                 print(f"  {n}: {line}")

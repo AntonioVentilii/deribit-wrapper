@@ -190,8 +190,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         error: dict,
         give_results: bool,
     ) -> dict:
-        error_code = error.get("code")
-        error_data = error.get("data", {})
+        error_code, error_data = error.get("code"), error.get("data", {})
         if error_code == 10028:
             return self._handle_too_many_requests(
                 uri, params, error_data, give_results=give_results
@@ -215,8 +214,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             logger.error("Error code %s for request %s.", error_code, uri)
         return self._rejected_result(uri, error)
 
-    # pylint: disable=unused-argument
-    def _rejected_result(self, uri: str, error: dict) -> dict:
+    def _rejected_result(self, uri: str, error: dict) -> dict:  # pylint: disable=unused-argument
         """Return what the caller of a rejected request gets; subclasses override it per endpoint."""
         return {}
 
@@ -234,8 +232,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
     def _handle_unauthorised(
         self, uri: str, params: ParamsType, error: dict, give_results: bool
     ) -> dict:
-        reason = error.get("data", {}).get("reason")
-        if reason == "invalid_token":
+        if error.get("data", {}).get("reason") == "invalid_token":
             max_attempts = 3
             for i in range(max_attempts):
                 logger.warning(

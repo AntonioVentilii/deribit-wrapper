@@ -225,6 +225,19 @@ def test_get_open_orders_returns_dataframe(mocker, trading):
     assert list(df["order_id"]) == ["1", "2"]
 
 
+@pytest.mark.parametrize(
+    "description, prefix", [(None, "Orders"), ("Desk", "Desk: Orders")]
+)
+def test_progress_bar_names_the_client(mocker, trading, description, prefix):
+    record_requests(mocker, trading, response={"order_id": "x"})
+    bar = mocker.patch(
+        "deribit_wrapper.market_data.progressbar", side_effect=lambda items, **_: items
+    )
+    trading.progress_bar_desc = description
+    trading.get_orders(["a"])
+    assert bar.call_args.kwargs["prefix"] == prefix
+
+
 def test_get_orders_one_request_per_id(mocker, trading):
     calls = record_requests(mocker, trading, response={"order_id": "x"})
     df = trading.get_orders(["a", "b", "c"])

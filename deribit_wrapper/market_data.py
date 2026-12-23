@@ -3,9 +3,10 @@
 from __future__ import absolute_import, annotations
 
 import logging
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 
-from typing import Any, Literal, Optional, overload
+from typing import Any, Literal, Optional, TypeVar, overload
 
 import pandas as pd
 from progressbar import progressbar
@@ -23,6 +24,8 @@ from .utilities import (
 )
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 
 def name_instrument(
@@ -93,6 +96,11 @@ class MarketData(Authentication):
             private_key_password=private_key_password,
         )
         self.progress_bar_desc = progress_bar_desc
+
+    def _progress(self, items: Sequence[T], what: str) -> Iterator[T]:
+        """Iterate behind a progress bar labelled with this client's description."""
+        prefix = f"{self.progress_bar_desc}: {what}" if self.progress_bar_desc else what
+        return iter(progressbar(items, prefix=prefix, redirect_stdout=True))
 
     def get_contract_size(self, asset: str):
         """Return the contract size for an instrument, or {} if unavailable."""
@@ -476,12 +484,7 @@ class MarketData(Authentication):
         if assets is None:
             assets = self.get_instruments(as_list=True)
         frames = []
-        prefix = (
-            f"{self.progress_bar_desc}: Market data"
-            if self.progress_bar_desc
-            else "Market data"
-        )
-        for asset in progressbar(assets, prefix=prefix, redirect_stdout=True):
+        for asset in self._progress(assets, "Market data"):
             ret = self.get_market_data_history(asset, start_date, end_date)
             ret["instrument_name"] = asset
             ret.set_index("instrument_name", append=True, inplace=True)

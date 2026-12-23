@@ -112,7 +112,7 @@ def test_unauthorised_retries_token_acquisition(auth_instance):
         ) as mock_request,
     ):
         ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"reason": "invalid_token"}, True
+            "/private/get_positions", {}, {"data": {"reason": "invalid_token"}}, True
         )
     assert mock_token.call_count == 3
     mock_request.assert_called_once_with(
@@ -130,7 +130,7 @@ def test_unauthorised_gives_up_after_max_attempts(auth_instance):
         patch.object(auth_instance, "_request") as mock_request,
     ):
         ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"reason": "invalid_token"}, True
+            "/private/get_positions", {}, {"data": {"reason": "invalid_token"}}, True
         )
     assert mock_token.call_count == 3
     mock_request.assert_not_called()
@@ -150,7 +150,7 @@ def test_unauthorised_retries_on_request_error(auth_instance):
         ) as mock_request,
     ):
         ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"reason": "invalid_token"}, True
+            "/private/get_positions", {}, {"data": {"reason": "invalid_token"}}, True
         )
     assert mock_token.call_count == 2
     mock_request.assert_called_once_with(
@@ -163,7 +163,7 @@ def test_unauthorised_other_reason_does_not_retry(auth_instance):
     """Test that non-token reasons do not trigger token acquisition."""
     with patch.object(auth_instance, "get_new_token") as mock_token:
         ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"reason": "scope_exceeded"}, True
+            "/private/get_positions", {}, {"data": {"reason": "scope_exceeded"}}, True
         )
     mock_token.assert_not_called()
     assert ret == {}

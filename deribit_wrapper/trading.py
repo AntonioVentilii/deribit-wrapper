@@ -159,37 +159,17 @@ class Trading(AccountManagement):
         """Return the full trade history of the account."""
         return self.get_trade_history(include_order_data=include_order_data)
 
-    def _error_handler(
-        self,
-        ret: dict,
-        uri: str,
-        params: dict,
-        exclude_codes: Optional[list[int]] = None,
-    ) -> dict:
-        exclude_codes = exclude_codes or []
+    def _rejected_result(self, uri: str, error: dict) -> dict:
+        # an empty result would read as an accepted order
+        if uri in (self.__BUY, self.__SELL):
+            return {"error": error.get("message"), **error}
+        return super()._rejected_result(uri, error)
+
+    def _error_handler(self, ret: dict) -> dict:
         code = ret.get("code")
-
-        if code in exclude_codes:
-            return ret
-
         # 0: no error
-        if code == 0 or code is None:
-            pass
-
-        # 10009: not enough funds
-        elif code == 10009:
-            if params.get("reduce_only"):
-                logger.warning("Not enough funds. Already tried as reduce only.")
-            else:
-                logger.warning("Not enough funds. Attempt as reduce only...")
-                params["reduce_only"] = True
-                ret = self._order_with_error_handling(
-                    uri, params, exclude_codes=[10009]
-                )
-
-        else:
-            logger.error("Error code %s not handled yet.", code)
-
+        if code not in (0, None):
+            logger.error("Order rejected with code %s: %s.", code, ret.get("message"))
         return ret
 
     def _order_with_error_handling(
@@ -197,11 +177,10 @@ class Trading(AccountManagement):
         uri: str,
         params: dict,
         handle_error: bool = True,
-        exclude_codes: Optional[list[int]] = None,
     ) -> dict:
         ret = self._request(uri, params)
         if handle_error:
-            ret = self._error_handler(ret, uri, params, exclude_codes=exclude_codes)
+            ret = self._error_handler(ret)
         return ret
 
     def _order(
@@ -256,7 +235,11 @@ class Trading(AccountManagement):
         label: Optional[str] = None,
         reduce_only: bool = False,
     ) -> dict:
-        """Place an order after a minimum-size check; placement errors are returned as {'error': ...}."""
+        """Place an order after a minimum-size check.
+
+        Placement errors are returned as {'error': ...}; when Deribit rejects the order,
+        the result also carries its 'code' and 'message'.
+        """
         self.check_min_trade_amount([(asset, amount)])
         try:
             ret = self._order(

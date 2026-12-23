@@ -44,15 +44,18 @@ it across Python 3.10–3.13).
 ## Pull requests
 
 - Keep PRs small and focused on one change.
-- Use conventional-commit style titles (`feat:`, `fix:`, `chore:`, `ci:`,
-  `test:`, `docs:`, `build:`), matching the existing history.
+- Give the pull request a [Conventional Commits](https://www.conventionalcommits.org)
+  title (`feat:`, `fix:`, `perf:`, `deps:`, `revert:`, `refactor:`, `docs:`,
+  `build:`, `ci:`, `test:`, `style:` or `chore:`, with `!` for a breaking
+  change). It becomes the commit message and the changelog entry.
 - Add or update tests for behavior you change.
-- Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes.
+- Do not edit `CHANGELOG.md` or the version: the release does it.
 
 ## Releases
 
-Releases are cut by tagging `v<version>` (after bumping the package version);
-the publish workflow builds and uploads the package to PyPI automatically.
+After every merge, release-please opens or updates a pull request that bumps the
+version and writes `CHANGELOG.md` from the merged titles. When the maintainer
+merges it, the version is tagged and the package goes to PyPI.
 
 ## Reporting issues
 

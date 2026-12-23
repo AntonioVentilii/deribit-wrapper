@@ -1,11 +1,11 @@
 """Market data access: instruments, tickers, order books, and price history."""
 
-from __future__ import absolute_import, annotations
+from __future__ import annotations
 
 import logging
 from datetime import datetime
 
-from typing import Any, Literal, Optional, overload
+from typing import Any, Literal, overload
 
 import pandas as pd
 from progressbar import progressbar
@@ -28,8 +28,8 @@ logger = logging.getLogger(__name__)
 def name_instrument(
     currency: str,
     expiry: DatetimeType,
-    strike: Optional[StrikeType] = None,
-    opt_type: Optional[str] = None,
+    strike: StrikeType | None = None,
+    opt_type: str | None = None,
 ) -> str:
     """Build a Deribit instrument name from currency, expiry, and optional strike/type."""
     c = currency
@@ -76,12 +76,12 @@ class MarketData(Authentication):
     def __init__(
         self,
         env: str = "prod",
-        client_id: Optional[str] = None,
-        client_secret: Optional[str] = None,
+        client_id: str | None = None,
+        client_secret: str | None = None,
         private_key: str | bytes | Any | None = None,
         auth_method: str = "credentials",
         private_key_password: str | bytes | None = None,
-        progress_bar_desc: Optional[str] = None,
+        progress_bar_desc: str | None = None,
     ):
         """Create a market data client, optionally labelling its progress bars."""
         super().__init__(
@@ -125,8 +125,8 @@ class MarketData(Authentication):
 
     def get_market_book(
         self,
-        currency: Optional[str | list[str]] = None,
-        instrument: Optional[str | list[str]] = None,
+        currency: str | list[str] | None = None,
+        instrument: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """Return the book summary for the given currencies or instruments."""
         if currency is not None and instrument is not None:
@@ -153,24 +153,24 @@ class MarketData(Authentication):
     @overload
     def get_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
-        kind: Optional[str] = ...,
+        currencies: str | list[str] | None = ...,
+        kind: str | None = ...,
         as_list: Literal[False] = ...,
     ) -> pd.DataFrame: ...
 
     @overload
     def get_instruments(
         self,
-        currencies: Optional[str | list[str]],
-        kind: Optional[str],
+        currencies: str | list[str] | None,
+        kind: str | None,
         as_list: Literal[True],
     ) -> list[str]: ...
 
     @overload
     def get_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
-        kind: Optional[str] = ...,
+        currencies: str | list[str] | None = ...,
+        kind: str | None = ...,
         *,
         as_list: Literal[True],
     ) -> list[str]: ...
@@ -178,15 +178,15 @@ class MarketData(Authentication):
     @overload
     def get_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
-        kind: Optional[str] = ...,
+        currencies: str | list[str] | None = ...,
+        kind: str | None = ...,
         as_list: bool = ...,
     ) -> pd.DataFrame | list[str]: ...
 
     def get_instruments(
         self,
-        currencies: Optional[str | list[str]] = None,
-        kind: Optional[str] = None,
+        currencies: str | list[str] | None = None,
+        kind: str | None = None,
         as_list: bool = False,
     ) -> pd.DataFrame | list[str]:
         """Return active and expired instruments, deduplicated and sorted."""
@@ -256,21 +256,21 @@ class MarketData(Authentication):
     @overload
     def get_future_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
+        currencies: str | list[str] | None = ...,
         as_list: Literal[False] = ...,
     ) -> pd.DataFrame: ...
 
     @overload
     def get_future_instruments(
         self,
-        currencies: Optional[str | list[str]],
+        currencies: str | list[str] | None,
         as_list: Literal[True],
     ) -> list[str]: ...
 
     @overload
     def get_future_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
+        currencies: str | list[str] | None = ...,
         *,
         as_list: Literal[True],
     ) -> list[str]: ...
@@ -278,12 +278,12 @@ class MarketData(Authentication):
     @overload
     def get_future_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
+        currencies: str | list[str] | None = ...,
         as_list: bool = ...,
     ) -> pd.DataFrame | list[str]: ...
 
     def get_future_instruments(
-        self, currencies: Optional[str | list[str]] = None, as_list: bool = False
+        self, currencies: str | list[str] | None = None, as_list: bool = False
     ) -> pd.DataFrame | list[str]:
         """Return future instruments for the given currencies."""
         if as_list:
@@ -295,21 +295,21 @@ class MarketData(Authentication):
     @overload
     def get_option_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
+        currencies: str | list[str] | None = ...,
         as_list: Literal[False] = ...,
     ) -> pd.DataFrame: ...
 
     @overload
     def get_option_instruments(
         self,
-        currencies: Optional[str | list[str]],
+        currencies: str | list[str] | None,
         as_list: Literal[True],
     ) -> list[str]: ...
 
     @overload
     def get_option_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
+        currencies: str | list[str] | None = ...,
         *,
         as_list: Literal[True],
     ) -> list[str]: ...
@@ -317,12 +317,12 @@ class MarketData(Authentication):
     @overload
     def get_option_instruments(
         self,
-        currencies: Optional[str | list[str]] = ...,
+        currencies: str | list[str] | None = ...,
         as_list: bool = ...,
     ) -> pd.DataFrame | list[str]: ...
 
     def get_option_instruments(
-        self, currencies: Optional[str | list[str]] = None, as_list: bool = False
+        self, currencies: str | list[str] | None = None, as_list: bool = False
     ) -> pd.DataFrame | list[str]:
         """Return option instruments for the given currencies."""
         if as_list:
@@ -332,7 +332,7 @@ class MarketData(Authentication):
         return self.get_instruments(currencies=currencies, kind="option")
 
     def get_nth_future(
-        self, currency: str, n: int, ref_date: Optional[datetime] = None
+        self, currency: str, n: int, ref_date: datetime | None = None
     ) -> str | None:
         """Return the nth future by expiry after a margin past the reference date."""
         ref_date = ref_date or pd.Timestamp.now()
@@ -351,7 +351,7 @@ class MarketData(Authentication):
         return ret
 
     def get_first_future(
-        self, currency: str, ref_date: Optional[datetime] = None
+        self, currency: str, ref_date: datetime | None = None
     ) -> str | None:
         """Return the nearest future for a currency."""
         return self.get_nth_future(currency, n=1, ref_date=ref_date)
@@ -375,9 +375,7 @@ class MarketData(Authentication):
         ret = self.get_closest_strike_by_future(future)
         return ret
 
-    def min_trade_amount(
-        self, instruments: Optional[str | list[str]] = None
-    ) -> pd.Series:
+    def min_trade_amount(self, instruments: str | list[str] | None = None) -> pd.Series:
         """Return minimum trade amounts as a Series indexed by instrument name."""
         df = self.get_instruments()
         df.set_index("instrument_name", inplace=True)
@@ -437,8 +435,8 @@ class MarketData(Authentication):
     def get_market_data_history(
         self,
         asset: str,
-        start_date: Optional[str | datetime] = None,
-        end_date: Optional[str | datetime] = None,
+        start_date: str | datetime | None = None,
+        end_date: str | datetime | None = None,
         resolution: str = "1D",
     ) -> pd.DataFrame:
         """Return OHLC chart history for an instrument as a DataFrame."""
@@ -466,9 +464,9 @@ class MarketData(Authentication):
 
     def get_market_data(
         self,
-        assets: Optional[list[str]] = None,
-        start_date: Optional[str | datetime] = None,
-        end_date: Optional[str | datetime] = None,
+        assets: list[str] | None = None,
+        start_date: str | datetime | None = None,
+        end_date: str | datetime | None = None,
     ) -> pd.DataFrame:
         """Return concatenated price history for multiple instruments."""
         start_date = start_date or DEFAULT_START

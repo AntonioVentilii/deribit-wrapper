@@ -1,9 +1,8 @@
 """Base class holding the Deribit environment and API URL configuration."""
 
-from __future__ import absolute_import, annotations
+from __future__ import annotations
 
 import logging
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +14,7 @@ class DeribitBase:
     __API_URL = "/api/v2"
     _instance_count = 0  # Class variable to keep track of the instance number
 
-    def __init__(self, env: str = "prod", instance_name: Optional[str] = None):
+    def __init__(self, env: str = "prod", instance_name: str | None = None):
         """Create a client for the given environment, optionally naming the instance."""
         super().__init__()
         if env not in self.__ENVS:

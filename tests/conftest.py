@@ -13,10 +13,9 @@ client_secret = os.environ.get("TEST_CLIENT_SECRET")
 
 @pytest.fixture
 def live_trading():
-    client = Trading(
+    return Trading(
         env="test",
         client_id="dummy_id",
         client_secret="dummy_secret",
         simulated=False,
     )
-    return client

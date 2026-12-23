@@ -18,17 +18,20 @@ class DeribitBase:
     def __init__(self, env: str = "prod", instance_name: Optional[str] = None):
         """Create a client for the given environment, optionally naming the instance."""
         super().__init__()
-        if env not in self.__ENVS:
-            raise ValueError(
-                f"Environment '{env}' not supported. "
-                f"Supported environments: {', '.join(self.__ENVS)}."
-            )
+        self._check_env(env)
         self._env = env
         if instance_name is None:
             DeribitBase._instance_count += 1
             self.instance_name = f"Instance_{DeribitBase._instance_count}"
         else:
             self.instance_name = instance_name
+
+    def _check_env(self, env: str) -> None:
+        if env not in self.__ENVS:
+            raise ValueError(
+                f"Environment '{env}' not supported. "
+                f"Supported environments: {', '.join(self.__ENVS)}."
+            )
 
     @property
     def env(self):
@@ -37,11 +40,7 @@ class DeribitBase:
 
     @env.setter
     def env(self, value):
-        if value not in self.__ENVS:
-            raise ValueError(
-                f"Environment '{value}' not supported. "
-                f"Supported environments: {', '.join(self.__ENVS)}."
-            )
+        self._check_env(value)
         if value == self._env:
             return
         self._env = value

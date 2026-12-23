@@ -7,6 +7,7 @@ or an exception (rule 4); add a line here in the same pull request when you add 
 
 | Name | What it does |
 | ---- | ------------ |
+| `to_list(values)` | One string or a list of them, as a list. |
 | `from_ts_to_dt(timestamp, milliseconds=True)` | Epoch timestamp (ms by default) to a naive UTC `datetime`, clamped to what pandas can hold. |
 | `from_dt_to_ts(date, milliseconds=True)` | `datetime` or date string to an epoch timestamp (ms by default); naive inputs are UTC. |
 | `seconds_to_hms(seconds)` | A duration as `'Xh MMm SSs'`, for log lines. |
@@ -21,11 +22,19 @@ or an exception (rule 4); add a line here in the same pull request when you add 
 | `name_option(currency, expiry, strike, opt_type)` | An option name, e.g. `BTC-29MAR24-50000-C`. |
 | `name_future(currency, expiry)` | A future name, e.g. `BTC-29MAR24`. |
 
+## Signatures ([`signing.py`](../../deribit_wrapper/signing.py))
+
+| Name | What it does |
+| ---- | ------------ |
+| `load_private_key(private_key, password)` | The key object of a path, PEM content or key object. |
+| `sign_with_secret(secret, message)`, `sign_with_private_key(private_key, message)` | The signature of a message in hex: HMAC-SHA256, or Ed25519, RSA and EC. |
+
 ## Types, choices and defaults ([`utilities.py`](../../deribit_wrapper/utilities.py))
 
 | Name | What it is |
 | ---- | ---------- |
 | `ParamsType` | A request payload (`MutableMapping[str, Any]`). |
+| `JsonDict` | An object the API returns (`dict[str, Any]`). |
 | `MarketOrderType`, `LimitOrderType`, `OrdersType` | `(instrument, amount)`, `(instrument, amount, limit)`, and a list of either. |
 | `DatetimeType`, `StrikeType` | What a date or a strike argument accepts. |
 | `ScopeType` and `SCOPES` | Token scope levels, as a `Literal` and as the list derived from it. |
@@ -37,6 +46,8 @@ or an exception (rule 4); add a line here in the same pull request when you add 
 | Name | Where | What it is |
 | ---- | ----- | ---------- |
 | `UNAVAILABLE_MAX_ATTEMPTS`, `UNAVAILABLE_WAIT_SECONDS` | [`authentication.py`](../../deribit_wrapper/authentication.py) | Retry budget when the venue is temporarily unavailable; per client: `unavailable_max_attempts`, `unavailable_wait_seconds`. |
+| `RATE_LIMIT_MAX_ATTEMPTS`, `SETTLEMENT_MAX_ATTEMPTS`, `TOKEN_MAX_ATTEMPTS` | [`authentication.py`](../../deribit_wrapper/authentication.py) | How often one call waits out a rate limit or a settlement, or renews its token. |
+| `TOO_MANY_REQUESTS`, `SETTLEMENT_IN_PROGRESS`, `UNAUTHORIZED`, `TEMPORARILY_UNAVAILABLE`, `INVALID_PARAMS` | [`authentication.py`](../../deribit_wrapper/authentication.py) | Deribit's error codes that the request layer knows. |
 | `REQUEST_TIMEOUT_SECONDS` | [`authentication.py`](../../deribit_wrapper/authentication.py) | HTTP timeout; per client: `request_timeout`. |
 | `SIMULATION_INFO` | [`trading.py`](../../deribit_wrapper/trading.py) | The marker on every simulated trading result. |
 
@@ -45,8 +56,11 @@ or an exception (rule 4); add a line here in the same pull request when you add 
 | Method | Class | What it gives |
 | ------ | ----- | ------------- |
 | `_request(uri, params)` | `Authentication` | The one way to call the API ([`patterns.md`](./patterns.md#the-request-layer)). |
+| `_rejected_result(uri, error)` | `Authentication` | What the caller of a rejected request gets; `Trading` overrides it for the orders. |
 | `access_token` | `Authentication` | A valid token, renewed when needed. |
 | `currencies` | `MarketData` | The sorted currency codes of the venue: the default for every `currency=None`. |
+| `_currencies_or_all(currencies)` | `MarketData` | The currencies asked for, or all of them. |
+| `_progress(items, what)` | `MarketData` | The items, behind a labelled progress bar. |
 | `get_instrument(instrument)` and `get_base_currency`, `get_kind`, `get_min_trade_amount`, `get_expiry_timestamp`, `get_expiry_date` | `MarketData` | One instrument's definition, and single fields of it. |
 | `get_instruments(currencies, kind, as_list)`, `get_future_instruments`, `get_option_instruments` | `MarketData` | Active and expired instruments, deduplicated and sorted. |
 | `last_price(asset)`, `mid_price(asset)` | `MarketData` | A price with its fallbacks (mark price); `PriceUnavailableError` when there is none. |
@@ -71,9 +85,12 @@ or an exception (rule 4); add a line here in the same pull request when you add 
 
 | Name | Where | What it does |
 | ---- | ----- | ------------ |
-| `make_request_mock(mocker, market_data, responses)` | [`tests/test_market_data.py:29`](../../tests/test_market_data.py#L29) | Patches `_request` to answer by path from a dict, recording the calls. |
-| `record_requests(mocker, client, response=None)` | [`tests/test_trading.py:31`](../../tests/test_trading.py#L31), [`tests/test_account_management.py:22`](../../tests/test_account_management.py#L22) | Patches `_request` to record `(uri, params)` and answer with `response` (a value or a function). Two copies today ([`testing.md`](./testing.md)). |
-| `_write_key(tmp_path, key, password=None)` | [`tests/test_signature_auth.py:242`](../../tests/test_signature_auth.py#L242) | Writes a private key as a PEM file for the asymmetric auth tests. |
+| `record_requests(mocker, client, response=None)` | [`tests/helpers.py`](../../tests/helpers.py) | Replaces `_request`: records `(uri, params)` and answers with `response`, a value or a function. |
+| `record_requests_by_uri(mocker, client, responses)` | [`tests/helpers.py`](../../tests/helpers.py) | The same, with one answer per path. |
+| `live_trading` | [`tests/conftest.py`](../../tests/conftest.py) | A `Trading` client with `simulated=False`, for tests that stand in for the venue. |
+| `reject_requests(mocker, client, error)` | [`tests/test_order_errors.py`](../../tests/test_order_errors.py) | The venue answers every request with an error, at the HTTP session. |
+| `answer(mocker, auth, answers)` | [`tests/test_retries.py`](../../tests/test_retries.py) | The venue gives these answers in turn, at the HTTP session. |
+| `_write_key(tmp_path, key, password=None)` | [`tests/test_signature_auth.py`](../../tests/test_signature_auth.py) | Writes a private key as a PEM file for the asymmetric auth tests. |
 
 ## CI building blocks
 

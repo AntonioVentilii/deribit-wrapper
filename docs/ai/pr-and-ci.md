@@ -23,7 +23,7 @@ Run before opening the pull request, and fix what fails:
 make all
 ```
 
-It runs `lint`, `typecheck`, `check-format`, `test` and `docs`, as CI does.
+It runs the targets of the table below, as CI does. `make duplication` needs Node.
 
 ## CI
 
@@ -37,6 +37,7 @@ every push to it:
 | `typecheck` | `make typecheck` | 3.13 |
 | `test` | `make test`, with the test-venue secrets | 3.10 to 3.13 |
 | `docs` | `make docs` | 3.10 to 3.13 |
+| `limits` | `make ruff`, `make duplication`, `make file-length`, `make dashes` | 3.13 |
 | `checks-pass` | fails unless every job above succeeded | |
 
 [`pr-checks.yml`](../../.github/workflows/pr-checks.yml) runs `pr-title` and its summary `pr-checks-pass` when a pull
@@ -48,6 +49,17 @@ the branch rules.
 
 ## Limits
 
-The gate only gets stricter: a limit is never relaxed, and a suppression (`# pylint: disable`, `# type: ignore`, a
-pydocstyle ignore) is never added to get to green (rule 11). Today: pylint at its defaults plus
-[`.pylintrc`](../../.pylintrc), mypy with no suppression, pydocstyle with full coverage.
+The gate only gets stricter: a limit is never relaxed, and a suppression (`# noqa`, `# pylint: disable`,
+`# type: ignore`, a pydocstyle ignore) is never added to get to green (rule 11).
+
+| Check | Limit | Where |
+| ----- | ----- | ----- |
+| `make ruff` | Complexity, arguments, branches, returns, statements, nesting; no commented-out code; no boolean flag parameters. The signatures that break them today carry a `noqa`. | `[tool.ruff.lint]` in [`pyproject.toml`](../../pyproject.toml) |
+| `make typecheck` | mypy strict, except `warn_return_any` | `[tool.mypy]` in [`pyproject.toml`](../../pyproject.toml) |
+| `make duplication` | The share of duplicated lines | [`.jscpd.json`](../../.jscpd.json) |
+| `make file-length` | 300 lines; a longer file has a cap at its length | [`check-file-length.sh`](../../.github/scripts/check-file-length.sh) |
+| `make dashes` | No em dash, no spaced en dash (rule 14) | [`check_dashes.py`](../../.github/scripts/check_dashes.py) |
+| `make lint` | pylint at its defaults, plus the settings of its file | [`.pylintrc`](../../.pylintrc) |
+| `make docs` | A docstring on everything public | [`.pydocstyle`](../../.pydocstyle) |
+
+A change that shrinks a file or removes a duplicate lowers its limit in the same pull request.

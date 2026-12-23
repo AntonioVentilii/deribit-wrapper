@@ -8,7 +8,7 @@ The most common feature in the history (`close_position`, `get_open_orders`, `ca
 2. **Pick the class** by topic ([`structure.md`](../structure.md)): `/public` market endpoints in `MarketData`,
    `/private` account endpoints in `AccountManagement`, `/private` trading endpoints in `Trading`.
 3. **Add the path** as a private constant in the class's block at the top
-   (`__CANCEL_BY_LABEL = "/private/cancel_by_label"`, [`trading.py:32`](../../../deribit_wrapper/trading.py#L32)).
+   (`__CANCEL_BY_LABEL = "/private/cancel_by_label"`, [`trading.py`](../../../deribit_wrapper/trading.py)).
 4. **Write the method**: a name that says what it returns, typed arguments, a one-line docstring, the payload with
    optional parameters only when given, one `self._request(uri, params)` call, and the result returned directly
    ([`patterns.md`](../patterns.md#endpoints)). A list becomes a `DataFrame`; a per-currency endpoint follows the

@@ -25,9 +25,13 @@ Python 3.10 or newer. Set up as [`CONTRIBUTING.md`](./CONTRIBUTING.md#developmen
 | `make format` | `ruff format .` |
 | `make check-format` | `ruff format --check .` |
 | `make lint` | `pylint deribit_wrapper` (config in [`.pylintrc`](./.pylintrc)) |
+| `make ruff` | `ruff check .`: lint rules and size limits (config in [`pyproject.toml`](./pyproject.toml)) |
 | `make typecheck` | `mypy` (config in [`pyproject.toml`](./pyproject.toml)) |
 | `make test` | `pytest` with coverage of `deribit_wrapper` |
 | `make docs` | `pydocstyle deribit_wrapper` (config in [`.pydocstyle`](./.pydocstyle)) |
+| `make duplication` | `jscpd` (config in [`.jscpd.json`](./.jscpd.json); needs Node) |
+| `make file-length` | every Python file under 300 lines, or its cap |
+| `make dashes` | no em dash, no spaced en dash |
 | `make all` | every check CI gates on |
 
 ## Layout
@@ -36,15 +40,17 @@ Python 3.10 or newer. Set up as [`CONTRIBUTING.md`](./CONTRIBUTING.md#developmen
 deribit_wrapper/        the package (one class per topic, each inheriting the previous)
   base.py               DeribitBase: environment and API URL
   authentication.py     Authentication: credentials, tokens, _request and API error handling
+  signing.py            private key loading and message signatures
   market_data.py        MarketData: instruments, tickers, books, price history; instrument name helpers
   account_management.py AccountManagement: summaries, API keys, subaccounts, positions, logs
   trading.py            Trading: margins, orders, simulated mode, cancellations, trade history
   core.py               DeribitClient: the public client (exported from __init__.py)
   utilities.py          type aliases, defaults and conversion helpers
   exceptions.py         the library's exception and warning types
-tests/                  pytest suite, one file per module
+tests/                  pytest suite, organized by module; shared stand-ins in helpers.py
 dev_scripts/            manual scripts against the real API (not shipped, not run by CI)
 .github/workflows/      CI, PR title check, release-please, PyPI publish
+.github/scripts/        the file-length and dash checks of the quality gate
 ```
 
 The direction of dependencies and where new code goes: [`docs/ai/structure.md`](./docs/ai/structure.md).

@@ -32,33 +32,25 @@ def name_instrument(
     opt_type: Optional[str] = None,
 ) -> str:
     """Build a Deribit instrument name from currency, expiry, and optional strike/type."""
-    c = currency
-    t = pd.to_datetime(expiry).strftime("%e%b%y").strip()
-    if strike is None or opt_type is None:
-        name = "{c}-{t}"
-        name = name.format(c=c, t=t)
-    else:
+    name = f"{currency}-{pd.to_datetime(expiry).strftime('%e%b%y').strip()}"
+    if strike is not None and opt_type is not None:
         k = float(strike)
-        k = int(k) if k.is_integer() else k
-        ot = "c" if opt_type == "call" else "p"
-        name = "{c}-{t}-{k}-{ot}"
-        name = name.format(c=c, t=t, k=k, ot=ot)
-    name = name.upper()
-    return name
+        name += (
+            f"-{int(k) if k.is_integer() else k}-{'c' if opt_type == 'call' else 'p'}"
+        )
+    return name.upper()
 
 
 def name_option(
     currency: str, expiry: DatetimeType, strike: StrikeType, opt_type: str
 ) -> str:
     """Build a Deribit option name, e.g. 'BTC-29MAR24-50000-C'."""
-    name = name_instrument(currency, expiry, strike, opt_type)
-    return name
+    return name_instrument(currency, expiry, strike, opt_type)
 
 
 def name_future(currency: str, expiry: DatetimeType) -> str:
     """Build a Deribit future name, e.g. 'BTC-29MAR24'."""
-    name = name_instrument(currency, expiry)
-    return name
+    return name_instrument(currency, expiry)
 
 
 class MarketData(Authentication):
@@ -96,28 +88,20 @@ class MarketData(Authentication):
 
     def get_contract_size(self, asset: str):
         """Return the contract size for an instrument, or {} if unavailable."""
-        uri = self.__GET_CONTRACT_SIZE_URI
-        params = {"instrument_name": asset}
-        r = self._request(uri, params)
-        try:
-            ret = r["contract_size"]
-        except KeyError:
+        r = self._request(self.__GET_CONTRACT_SIZE_URI, {"instrument_name": asset})
+        if "contract_size" not in r:
             logger.warning("No result found for asset %s.", asset)
             return {}
-        return ret
+        return r["contract_size"]
 
     def get_currencies(self) -> list[dict]:
         """Return the raw list of currencies supported by the exchange."""
-        ret = self._request(self.__GET_CURRENCY_URI, {})
-        return ret
+        return self._request(self.__GET_CURRENCY_URI, {})
 
     @property
     def currencies(self) -> list[str]:
         """Return the sorted list of supported currency codes."""
-        df = pd.DataFrame(self.get_currencies())
-        currency_list = list(df["currency"])
-        sorted_currency_list = sorted(currency_list)
-        return sorted_currency_list
+        return sorted(pd.DataFrame(self.get_currencies())["currency"])
 
     def get_complete_market_book(self) -> pd.DataFrame:
         """Return the book summary for every supported currency."""
@@ -143,12 +127,10 @@ class MarketData(Authentication):
             raise ValueError("Either 'currency' or 'instrument' must be provided.")
         frames = []
         for value in values:
-            r = self._request(uri, {key: value})
-            df_temp = pd.DataFrame(r)
+            df_temp = pd.DataFrame(self._request(uri, {key: value}))
             df_temp.dropna(axis=1, how="all", inplace=True)
             frames.append(df_temp)
-        ret = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
-        return ret
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     @overload
     def get_instruments(
@@ -217,41 +199,27 @@ class MarketData(Authentication):
 
     def get_instrument(self, instrument: str) -> dict:
         """Return the full instrument definition for the given name."""
-        uri = self.__GET_INSTRUMENT_URI
-        params = {"instrument_name": instrument}
-        r = self._request(uri, params)
-        ret = r
-        return ret
+        return self._request(self.__GET_INSTRUMENT_URI, {"instrument_name": instrument})
 
     def get_base_currency(self, instrument: str) -> str:
         """Return the base currency of an instrument."""
-        r = self.get_instrument(instrument)
-        ret = r["base_currency"]
-        return ret
+        return self.get_instrument(instrument)["base_currency"]
 
     def get_min_trade_amount(self, instrument: str) -> float:
         """Return the minimum trade amount of an instrument."""
-        r = self.get_instrument(instrument)
-        ret = r["min_trade_amount"]
-        return ret
+        return self.get_instrument(instrument)["min_trade_amount"]
 
     def get_kind(self, instrument: str) -> str:
         """Return the kind of an instrument, e.g. 'future' or 'option'."""
-        r = self.get_instrument(instrument)
-        ret = r["kind"]
-        return ret
+        return self.get_instrument(instrument)["kind"]
 
     def get_expiry_timestamp(self, instrument: str) -> int:
         """Return an instrument's expiry as an epoch timestamp in milliseconds."""
-        r = self.get_instrument(instrument)
-        ret = r["expiration_timestamp"]
-        return ret
+        return self.get_instrument(instrument)["expiration_timestamp"]
 
     def get_expiry_date(self, instrument: str) -> datetime:
         """Return an instrument's expiry as a datetime."""
-        ts = self.get_expiry_timestamp(instrument)
-        ret = from_ts_to_dt(ts)
-        return ret
+        return from_ts_to_dt(self.get_expiry_timestamp(instrument))
 
     @overload
     def get_future_instruments(
@@ -335,20 +303,18 @@ class MarketData(Authentication):
         self, currency: str, n: int, ref_date: Optional[datetime] = None
     ) -> str | None:
         """Return the nth future by expiry after a margin past the reference date."""
-        ref_date = ref_date or pd.Timestamp.now()
-        margin = ref_date + pd.DateOffset(days=1, hours=1)
         futures = self.get_future_instruments(currencies=currency)
-        ret = None
-        if not futures.empty:
-            df = futures[futures["quote_currency"] != "USDC"]
-            df = df[df["is_active"]]
-            df.dropna(subset=["expiration_timestamp"])
-            df = df[df["expiration_timestamp"] >= from_dt_to_ts(margin)]
-            if not df.empty:
-                ret = df.nsmallest(n, columns="expiration_timestamp")[
-                    "instrument_name"
-                ].iloc[-1]
-        return ret
+        if futures.empty:
+            return None
+        margin = (ref_date or pd.Timestamp.now()) + pd.DateOffset(days=1, hours=1)
+        df = futures[futures["quote_currency"] != "USDC"]
+        df = df[df["is_active"]]
+        df = df[df["expiration_timestamp"] >= from_dt_to_ts(margin)]
+        if df.empty:
+            return None
+        return df.nsmallest(n, columns="expiration_timestamp")["instrument_name"].iloc[
+            -1
+        ]
 
     def get_first_future(
         self, currency: str, ref_date: Optional[datetime] = None
@@ -360,20 +326,15 @@ class MarketData(Authentication):
         """Return the option strike closest to the future's last price."""
         last_price = self.last_price(future)
         instrument = self.get_instrument(future)
-        currency = instrument["base_currency"]
-        expiry_ts = instrument["expiration_timestamp"]
-        df = self.get_option_instruments(currencies=currency)
-        df = df[df["expiration_timestamp"] == expiry_ts]
-        df["diff"] = abs(df["strike"] - last_price)
-        df = df.nsmallest(1, columns="diff")
-        ret = df["strike"].iloc[0]
-        return ret
+        df = self.get_option_instruments(currencies=instrument["base_currency"])
+        strikes = df.loc[
+            df["expiration_timestamp"] == instrument["expiration_timestamp"], "strike"
+        ]
+        return strikes.loc[(strikes - last_price).abs().idxmin()]
 
     def get_closest_strike(self, currency: str, expiry: DatetimeType) -> float:
         """Return the closest option strike for a currency and expiry."""
-        future = name_future(currency, expiry)
-        ret = self.get_closest_strike_by_future(future)
-        return ret
+        return self.get_closest_strike_by_future(name_future(currency, expiry))
 
     def min_trade_amount(
         self, instruments: Optional[str | list[str]] = None
@@ -390,30 +351,24 @@ class MarketData(Authentication):
 
     def check_min_trade_amount(self, orders: OrdersType) -> bool:
         """Return True if every order size meets its instrument's minimum."""
-        instruments = [t[0] for t in orders]
-        size = [abs(t[1]) for t in orders]
-        ret = size >= self.min_trade_amount(instruments)
-        return bool(ret.all())
+        minimums = self.min_trade_amount([order[0] for order in orders])
+        return bool((minimums <= [abs(order[1]) for order in orders]).all())
 
     def get_ticker(self, asset: str) -> dict:
         """Return the ticker for an instrument."""
-        uri = self.__GET_TICKER_URI
-        params = {"instrument_name": asset}
-        ret = self._request(uri, params)
-        return ret
+        return self._request(self.__GET_TICKER_URI, {"instrument_name": asset})
 
     def last_price(self, asset: str) -> float:
         """Return the last traded price, falling back to the mark price."""
         ticker = self.get_ticker(asset)
-        ret = ticker.get("last_price")
-        if ret is None:
-            ret = ticker.get("mark_price")
-            logger.warning(
-                "Using mark price instead of last price for asset %s.", asset
-            )
-        if ret is None:
+        price = ticker.get("last_price")
+        if price is not None:
+            return price
+        logger.warning("Using mark price instead of last price for asset %s.", asset)
+        mark_price = ticker.get("mark_price")
+        if mark_price is None:
             raise PriceUnavailableError(f"No price available for asset {asset}.")
-        return ret
+        return mark_price
 
     def mid_price(self, asset: str) -> float:
         """Return the bid/ask mid price, falling back to one side or the mark price."""
@@ -421,9 +376,7 @@ class MarketData(Authentication):
         bid = ticker["best_bid_price"]
         ask = ticker["best_ask_price"]
         if bid is None and ask is None:
-            mark = ticker["mark_price"]
-            bid = mark
-            ask = mark
+            bid = ask = ticker["mark_price"]
             logger.warning("Using mark price instead of mid price for asset %s.", asset)
         elif bid is None:
             bid = ask
@@ -431,8 +384,7 @@ class MarketData(Authentication):
         elif ask is None:
             ask = bid
             logger.warning("No ask available for mid calculation for asset %s.", asset)
-        ret = (bid + ask) / 2
-        return ret
+        return (bid + ask) / 2
 
     def get_market_data_history(
         self,
@@ -442,18 +394,17 @@ class MarketData(Authentication):
         resolution: str = "1D",
     ) -> pd.DataFrame:
         """Return OHLC chart history for an instrument as a DataFrame."""
-        start_date = start_date or DEFAULT_START
-        end_date = end_date or DEFAULT_END
-        uri = self.__GET_MARKET_DATA_HISTORY
-        start_dt = from_dt_to_ts(pd.to_datetime(start_date))
-        end_dt = from_dt_to_ts(pd.to_datetime(end_date))
-        params = {
-            "instrument_name": asset,
-            "start_timestamp": start_dt,
-            "end_timestamp": end_dt,
-            "resolution": resolution,
-        }
-        ret = self._request(uri, params)
+        ret = self._request(
+            self.__GET_MARKET_DATA_HISTORY,
+            {
+                "instrument_name": asset,
+                "start_timestamp": from_dt_to_ts(
+                    pd.to_datetime(start_date or DEFAULT_START)
+                ),
+                "end_timestamp": from_dt_to_ts(pd.to_datetime(end_date or DEFAULT_END)),
+                "resolution": resolution,
+            },
+        )
         status = ret.pop("status", None)
         df = pd.DataFrame(ret)
         if status == "ok":
@@ -471,8 +422,6 @@ class MarketData(Authentication):
         end_date: Optional[str | datetime] = None,
     ) -> pd.DataFrame:
         """Return concatenated price history for multiple instruments."""
-        start_date = start_date or DEFAULT_START
-        end_date = end_date or DEFAULT_END
         if assets is None:
             assets = self.get_instruments(as_list=True)
         frames = []

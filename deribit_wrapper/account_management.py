@@ -96,13 +96,11 @@ class AccountManagement(MarketData):
         frames = []
         for c in currency:
             params["currency"] = c
-            r = self._request(uri, params)
-            frames.append(pd.DataFrame({k: [v] for k, v in r.items()}))
+            summary = self._request(uri, params)
+            frames.append(pd.DataFrame({k: [v] for k, v in summary.items()}))
         df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         if "currency" in df.columns:
-            cols = df.columns.tolist()
-            cols = ["currency"] + [col for col in cols if col != "currency"]
-            df = df[cols].copy()
+            df = df[["currency"] + [col for col in df.columns if col != "currency"]]
         return df
 
     def get_margin_model(
@@ -112,7 +110,7 @@ class AccountManagement(MarketData):
     ) -> pd.DataFrame:
         """Return the margin model configuration per currency."""
         df = self.get_account_summary(currency=currency, subaccount_id=subaccount_id)
-        df = df[
+        return df[
             [
                 "currency",
                 "margin_model",
@@ -120,96 +118,68 @@ class AccountManagement(MarketData):
                 "cross_collateral_enabled",
             ]
         ]
-        return df
 
     def list_api_keys(self) -> pd.DataFrame:
         """Return all API keys of the account as a DataFrame."""
-        uri = self.__LIST_API_KEYS
-        r = self._request(uri, {})
-        df = pd.DataFrame(r)
-        return df
+        return pd.DataFrame(self._request(self.__LIST_API_KEYS, {}))
 
     def get_api_key(self, api_key_id: int | str) -> dict:
         """Return the API key with the given id; raises if no key matches."""
-        keys = self.list_api_keys()
-        records = keys.to_dict(orient="records") if not keys.empty else []
-        # the API reports ids as integers, but accept the string form too
-        matches = [r for r in records if str(r.get("id")) == str(api_key_id)]
-        if not matches:
-            raise ValueError(f"API key {api_key_id} not found.")
-        return matches[0]
+        for key in self.list_api_keys().to_dict(orient="records"):
+            # the API reports ids as integers, but accept the string form too
+            if str(key.get("id")) == str(api_key_id):
+                return key
+        raise ValueError(f"API key {api_key_id} not found.")
 
     def create_api_key(self, max_scope: str, name: Optional[str] = None) -> dict:
         """Create an API key with the given maximum scope and optional name."""
-        uri = self.__CREATE_API_KEY
         params = {"max_scope": max_scope}
         if name is not None:
             params["name"] = name
-        r = self._request(uri, params)
-        return r
+        return self._request(self.__CREATE_API_KEY, params)
 
     def edit_api_key(
         self, api_key_id: int | str, max_scope: str, name: Optional[str] = None
     ) -> dict:
         """Edit an API key's maximum scope and optional name."""
-        uri = self.__EDIT_API_KEY
         params = {"id": api_key_id, "max_scope": max_scope}
         if name is not None:
             params["name"] = name
-        r = self._request(uri, params)
-        return r
+        return self._request(self.__EDIT_API_KEY, params)
 
     def enable_api_key(self, api_key_id: int | str) -> dict:
         """Enable the API key with the given id."""
-        uri = self.__ENABLE_API_KEY
-        params = {"id": api_key_id}
-        r = self._request(uri, params)
-        return r
+        return self._request(self.__ENABLE_API_KEY, {"id": api_key_id})
 
     def disable_api_key(self, api_key_id: int | str) -> dict:
         """Disable the API key with the given id."""
-        uri = self.__DISABLE_API_KEY
-        params = {"id": api_key_id}
-        r = self._request(uri, params)
-        return r
+        return self._request(self.__DISABLE_API_KEY, {"id": api_key_id})
 
     def remove_api_key(self, api_key_id: int | str) -> dict:
         """Remove the API key with the given id."""
-        uri = self.__REMOVE_API_KEY
-        params = {"id": api_key_id}
-        r = self._request(uri, params)
-        return r
+        return self._request(self.__REMOVE_API_KEY, {"id": api_key_id})
 
     def _get_subaccounts(self, with_portfolio: bool = False) -> list[dict]:
-        uri = self.__GET_SUBACCOUNTS
-        params = {"with_portfolio": with_portfolio}
-        r = self._request(uri, params)
-        return r
+        return self._request(self.__GET_SUBACCOUNTS, {"with_portfolio": with_portfolio})
 
     def get_subaccounts(self) -> pd.DataFrame:
         """Return all subaccounts as a DataFrame."""
-        r = self._get_subaccounts()
-        df = pd.DataFrame(r)
-        return df
+        return pd.DataFrame(self._get_subaccounts())
 
     def get_subaccounts_with_portfolio(self) -> list[dict]:
         """Return all subaccounts including their portfolios."""
-        r = self._get_subaccounts(with_portfolio=True)
-        return r
+        return self._get_subaccounts(with_portfolio=True)
 
     def get_subaccount(self, subaccount_id: int, with_portfolio: bool = False) -> dict:
         """Return the subaccount with the given id, raising if not found."""
-        r = self._get_subaccounts(with_portfolio=with_portfolio)
-        for subaccount in r:
+        for subaccount in self._get_subaccounts(with_portfolio=with_portfolio):
             if subaccount["id"] == subaccount_id:
                 return subaccount
         raise ValueError(f"Subaccount {subaccount_id} not found.")
 
     def create_subaccount(self) -> dict:
         """Create a new subaccount."""
-        uri = self.__CREATE_SUBACCOUNT
-        r = self._request(uri, {})
-        return r
+        return self._request(self.__CREATE_SUBACCOUNT, {})
 
     def change_subaccount_name(self, subaccount_id: int, name: str) -> dict:
         """Rename a subaccount, mapping API errors to typed exceptions."""
@@ -217,9 +187,9 @@ class AccountManagement(MarketData):
             raise ValueError(
                 f"Subaccount name '{name}' is too long, maximum 32 characters."
             )
-        uri = self.__CHANGE_SUBACCOUNT_NAME
-        params = {"sid": subaccount_id, "name": name}
-        r = self._request(uri, params)
+        r = self._request(
+            self.__CHANGE_SUBACCOUNT_NAME, {"sid": subaccount_id, "name": name}
+        )
         error_code = r.get("code")
 
         # Error code 12002: already taken
@@ -315,8 +285,7 @@ class AccountManagement(MarketData):
                 f"Invalid params for request {uri} with param {param}: {reason}"
             )
 
-        df = create_multilevel_df(r)
-        return df
+        return create_multilevel_df(r)
 
     def change_margin_model(
         self, margin_model: MarginModelType, subaccount_id: Optional[int] = None
@@ -337,8 +306,9 @@ class AccountManagement(MarketData):
         df["check_maintenance_margin"] = (
             df[("new_state", "maintenance_margin_rate")] < 1
         )
-        check = df[["check_initial_margin", "check_maintenance_margin"]].all().all()
-        return bool(check)
+        return bool(
+            df[["check_initial_margin", "check_maintenance_margin"]].all().all()
+        )
 
     def get_positions(
         self,
@@ -371,10 +341,11 @@ class AccountManagement(MarketData):
         query: Optional[str | list[str]] = None,
     ) -> pd.DataFrame:
         """Return the paginated transaction log for a period as a DataFrame."""
-        start = start or DEFAULT_START
-        end = end or DEFAULT_END
         uri = self.__GET_TRANSACTION_LOG
-        params: ParamsType = {}
+        params: ParamsType = {
+            "start_timestamp": from_dt_to_ts(start or DEFAULT_START),
+            "end_timestamp": from_dt_to_ts(end or DEFAULT_END),
+        }
         queries: list[str | None] = (
             [query] if not isinstance(query, list) else list(query)
         )
@@ -382,8 +353,6 @@ class AccountManagement(MarketData):
             currency = self.currencies
         elif not isinstance(currency, list):
             currency = [currency]
-        params["start_timestamp"] = from_dt_to_ts(pd.to_datetime(start, utc=True))
-        params["end_timestamp"] = from_dt_to_ts(pd.to_datetime(end, utc=True))
         frames = []
         for q in queries:
             if q is not None:
@@ -396,8 +365,7 @@ class AccountManagement(MarketData):
                 continuation = True
                 while continuation is not None:
                     ret = self._request(uri, params)
-                    new_results = pd.DataFrame(ret["logs"])
-                    frames.append(new_results.dropna(axis=1, how="all"))
+                    frames.append(pd.DataFrame(ret["logs"]).dropna(axis=1, how="all"))
                     continuation = ret["continuation"]
                     params["continuation"] = continuation
         results = pd.concat(frames) if frames else pd.DataFrame()
@@ -413,8 +381,6 @@ class AccountManagement(MarketData):
         currency: Optional[str | list[str]] = None,
     ) -> pd.DataFrame:
         """Return delivery entries of the transaction log."""
-        start = start or DEFAULT_START
-        end = end or DEFAULT_END
         return self.get_transaction_log(start, end, currency, query="delivery")
 
     def get_flow_history(
@@ -424,8 +390,6 @@ class AccountManagement(MarketData):
         currency: Optional[str | list[str]] = None,
     ) -> pd.DataFrame:
         """Return deposit and transfer entries of the transaction log."""
-        start = start or DEFAULT_START
-        end = end or DEFAULT_END
         return self.get_transaction_log(
             start, end, currency, query=["deposit", "transfer"]
         )
@@ -434,20 +398,18 @@ class AccountManagement(MarketData):
         self, orders: list[MarketOrderType], add_positions: bool = True
     ) -> dict:
         """Return portfolio margins for simulated positions, grouped by currency."""
-        uri = self.__GET_PORTFOLIO_MARGINS
         data: dict[str, dict[str, float]] = {}
         for instrument, amount in orders:
             currency = self.get_base_currency(instrument)
-            if currency not in data:
-                data[currency] = {}
-            data[currency][instrument] = amount
-        ret = {}
-        for currency, simulated_positions in data.items():
-            params = {
-                "currency": currency,
-                "simulated_positions": simulated_positions,
-                "add_positions": add_positions,
-            }
-            r = self._request(uri, params)
-            ret[currency] = r
-        return ret
+            data.setdefault(currency, {})[instrument] = amount
+        return {
+            currency: self._request(
+                self.__GET_PORTFOLIO_MARGINS,
+                {
+                    "currency": currency,
+                    "simulated_positions": simulated_positions,
+                    "add_positions": add_positions,
+                },
+            )
+            for currency, simulated_positions in data.items()
+        }

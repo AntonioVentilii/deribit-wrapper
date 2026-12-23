@@ -13,7 +13,7 @@ import pandas as pd
 from progressbar import progressbar
 
 from .account_management import AccountManagement
-from .utilities import DEFAULT_END, DEFAULT_START, OrdersType, ParamsType
+from .utilities import OrdersType, ParamsType
 
 logger = logging.getLogger(__name__)
 
@@ -62,10 +62,10 @@ class Trading(AccountManagement):
         """Return buy and sell margins for an instrument at a price."""
         if price is None:
             price = self.last_price(instrument)
-        uri = self.__GET_MARGINS
-        params = {"instrument_name": instrument, "amount": amount, "price": price}
-        ret = self._request(uri, params)
-        return ret
+        return self._request(
+            self.__GET_MARGINS,
+            {"instrument_name": instrument, "amount": amount, "price": price},
+        )
 
     def instrument_margin(
         self, instrument: str, amount: float | int = 1, price: Optional[float] = None
@@ -90,7 +90,6 @@ class Trading(AccountManagement):
 
     def get_trade_by_order(self, order_ids: list[str | int]) -> pd.DataFrame:
         """Return the trades belonging to the given order ids as a DataFrame."""
-        uri = self.__GET_TRADE_BY_ORDER
         results = []
         prefix = (
             f"{self.progress_bar_desc}: Trades by order"
@@ -98,42 +97,33 @@ class Trading(AccountManagement):
             else "Trades by order"
         )
         for order_id in progressbar(order_ids, prefix=prefix, redirect_stdout=True):
-            params = {"order_id": order_id}
-            results += self._request(uri, params)
-        ret = pd.DataFrame(results)
-        return ret
+            results += self._request(self.__GET_TRADE_BY_ORDER, {"order_id": order_id})
+        return pd.DataFrame(results)
 
     def get_orders(self, order_ids: list[str | int]) -> pd.DataFrame:
         """Return the state of the given orders as a DataFrame."""
-        uri = self.__GET_ORDER_STATE
         results = []
         prefix = (
             f"{self.progress_bar_desc}: Orders" if self.progress_bar_desc else "Orders"
         )
         for order_id in progressbar(order_ids, prefix=prefix, redirect_stdout=True):
-            params = {"order_id": order_id}
-            results.append(self._request(uri, params))
-        ret = pd.DataFrame(results)
-        return ret
+            results.append(
+                self._request(self.__GET_ORDER_STATE, {"order_id": order_id})
+            )
+        return pd.DataFrame(results)
 
     def get_open_orders(self) -> pd.DataFrame:
         """Return all open orders as a DataFrame."""
-        uri = self.__GET_OPEN_ORDERS
-        r = self._request(uri, {})
-        df = pd.DataFrame(r)
-        return df
+        return pd.DataFrame(self._request(self.__GET_OPEN_ORDERS, {}))
 
     def add_order_data(self, trades: pd.DataFrame) -> pd.DataFrame:
         """Merge order details onto a trades DataFrame by order id."""
-        order_ids = list(set(trades["order_id"]))
-        orders = self.get_orders(order_ids)
-        trades = trades.merge(
-            orders,
+        return trades.merge(
+            self.get_orders(list(set(trades["order_id"]))),
             how="left",
             on="order_id",
             suffixes=(None, "_duplicate_from_orders_data"),
         )
-        return trades
 
     def get_trade_history(
         self,
@@ -143,8 +133,6 @@ class Trading(AccountManagement):
         include_order_data: bool = False,
     ) -> pd.DataFrame:
         """Return trades for a period, optionally enriched with order data."""
-        start = start or DEFAULT_START
-        end = end or DEFAULT_END
         results = self.get_transaction_log(start, end, currency, query="trade")
         if not results.empty:
             if include_order_data:
@@ -212,17 +200,11 @@ class Trading(AccountManagement):
         label: Optional[str] = None,
         reduce_only: bool = False,
     ) -> dict:
-        label = None if label == "" else label
-        if amount > 0:
-            uri = self.__BUY
-            side = "buy"
-        elif amount < 0:
-            uri = self.__SELL
-            side = "sell"
-        else:
+        if amount == 0:
             return {}
+        side = "buy" if amount > 0 else "sell"
         if self.simulated:
-            ret = {
+            return {
                 "info": SIMULATION_INFO,
                 "timestamp": int(time.time() * 1e3),
                 "kind": self.get_kind(asset),
@@ -231,22 +213,22 @@ class Trading(AccountManagement):
                 "amount": abs(amount),
                 "price": limit or self.last_price(asset),
                 "fee": 0,
-                "label": label,
+                "label": label or None,
             }
-        else:
-            params = {
-                "instrument_name": asset,
-                "amount": abs(amount),
-                "type": "market",
-                "reduce_only": reduce_only,
-            }
-            if limit is not None:
-                params["type"] = "limit"
-                params["price"] = limit
-            if label is not None:
-                params["label"] = label
-            ret = self._order_with_error_handling(uri, params)
-        return ret
+        params = {
+            "instrument_name": asset,
+            "amount": abs(amount),
+            "type": "market",
+            "reduce_only": reduce_only,
+        }
+        if limit is not None:
+            params["type"] = "limit"
+            params["price"] = limit
+        if label:
+            params["label"] = label
+        return self._order_with_error_handling(
+            self.__BUY if side == "buy" else self.__SELL, params
+        )
 
     def order(
         self,
@@ -259,13 +241,12 @@ class Trading(AccountManagement):
         """Place an order after a minimum-size check; placement errors are returned as {'error': ...}."""
         self.check_min_trade_amount([(asset, amount)])
         try:
-            ret = self._order(
+            return self._order(
                 asset, amount, limit=limit, label=label, reduce_only=reduce_only
             )
         # pylint: disable=broad-except
         except Exception as e:
-            ret = {"error": str(e)}
-        return ret
+            return {"error": str(e)}
 
     def market_order(
         self,
@@ -275,8 +256,7 @@ class Trading(AccountManagement):
         reduce_only: bool = False,
     ) -> dict:
         """Place a market order for the given amount."""
-        ret = self.order(asset, amount, label=label, reduce_only=reduce_only)
-        return ret
+        return self.order(asset, amount, label=label, reduce_only=reduce_only)
 
     def bulk_order(self, orders: OrdersType, label: Optional[str] = None) -> list[dict]:
         """Place multiple market or limit orders sequentially."""
@@ -305,7 +285,6 @@ class Trading(AccountManagement):
             if limit is not None:
                 ret["price"] = limit
             return ret
-        uri = self.__CLOSE_POSITION
         params: ParamsType = {
             "instrument_name": asset,
             "type": "market",
@@ -313,8 +292,7 @@ class Trading(AccountManagement):
         if limit is not None:
             params["type"] = "limit"
             params["price"] = limit
-        ret = self._request(uri, params)
-        return ret
+        return self._request(self.__CLOSE_POSITION, params)
 
     def _cancel_by_label(
         self, label: str, currency: Optional[str | list[str]] = None

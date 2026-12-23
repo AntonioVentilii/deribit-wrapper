@@ -191,20 +191,18 @@ class MarketData(Authentication):
     ) -> pd.DataFrame | list[str]:
         """Return active and expired instruments, deduplicated and sorted."""
         uri = self.__GET_INSTRUMENTS_URI
-        params = {"currency": "", "expired": False}
-        if kind is not None:
-            params["kind"] = kind
+        params = {} if kind is None else {"kind": kind}
         if currencies is None:
             currencies = self.currencies
         else:
             currencies = [currencies] if isinstance(currencies, str) else currencies
         frames = []
         for currency in currencies:
-            params["currency"] = currency
-            params["expired"] = False
-            frames.append(pd.DataFrame(self._request(uri, params)))
-            params["expired"] = True
-            frames.append(pd.DataFrame(self._request(uri, params)))
+            for expired in (False, True):
+                r = self._request(
+                    uri, {"currency": currency, "expired": expired, **params}
+                )
+                frames.append(pd.DataFrame(r))
         ret = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         if not ret.empty:
             ret.drop_duplicates(subset=["instrument_name"], inplace=True)

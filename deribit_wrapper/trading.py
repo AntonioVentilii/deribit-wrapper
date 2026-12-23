@@ -335,8 +335,7 @@ class Trading(AccountManagement):
             currency = [currency]
         r = {}
         for c in currency:
-            params["currency"] = c
-            r[c] = self._request(uri, params)
+            r[c] = self._request(uri, {**params, "currency": c})
         return r
 
     def cancel_orders(
@@ -359,9 +358,7 @@ class Trading(AccountManagement):
                 currencies = [currencies]
             return {c: {**simulated, "currency": c} for c in currencies}
         uri = self.__CANCEL_ALL_BY_KIND_OR_TYPE
-        params = {
-            "currency": "",
-        }
+        params = {}
         if kind is not None:
             params["kind"] = kind
         if order_type is not None:
@@ -372,6 +369,5 @@ class Trading(AccountManagement):
             currency = [currency]
         r = {}
         for c in currency:
-            params["currency"] = c
-            r[c] = self._request(uri, params)
+            r[c] = self._request(uri, {**params, "currency": c})
         return r

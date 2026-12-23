@@ -85,8 +85,7 @@ class AccountManagement(MarketData):
         subaccount_id: Optional[int] = None,
     ) -> pd.DataFrame:
         """Return the extended account summary per currency as a DataFrame."""
-        uri = self.__GET_ACCOUNT_SUMMARY
-        params = {"currency": "", "extended": True}
+        params: ParamsType = {"extended": True}
         if subaccount_id is not None:
             params["subaccount_id"] = subaccount_id
         if currency is None:
@@ -95,8 +94,7 @@ class AccountManagement(MarketData):
             currency = [currency]
         frames = []
         for c in currency:
-            params["currency"] = c
-            r = self._request(uri, params)
+            r = self._request(self.__GET_ACCOUNT_SUMMARY, {"currency": c, **params})
             frames.append(pd.DataFrame({k: [v] for k, v in r.items()}))
         df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         if "currency" in df.columns:
@@ -347,8 +345,7 @@ class AccountManagement(MarketData):
         subaccount_id: Optional[int] = None,
     ) -> pd.DataFrame:
         """Return open positions per currency as a DataFrame."""
-        uri = self.__GET_POSITIONS
-        params: ParamsType = {"currency": ""}
+        params: ParamsType = {}
         if kind is not None:
             params["kind"] = kind
         if currency is None:
@@ -359,8 +356,8 @@ class AccountManagement(MarketData):
             params["subaccount_id"] = subaccount_id
         frames = []
         for c in currency:
-            params["currency"] = c
-            frames.append(pd.DataFrame(self._request(uri, params)))
+            r = self._request(self.__GET_POSITIONS, {"currency": c, **params})
+            frames.append(pd.DataFrame(r))
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
     def get_transaction_log(
@@ -373,7 +370,6 @@ class AccountManagement(MarketData):
         """Return the paginated transaction log for a period as a DataFrame."""
         start = start or DEFAULT_START
         end = end or DEFAULT_END
-        uri = self.__GET_TRANSACTION_LOG
         params: ParamsType = {}
         queries: list[str | None] = (
             [query] if not isinstance(query, list) else list(query)
@@ -386,20 +382,17 @@ class AccountManagement(MarketData):
         params["end_timestamp"] = from_dt_to_ts(pd.to_datetime(end, utc=True))
         frames = []
         for q in queries:
-            if q is not None:
-                params["query"] = q
-            else:
-                params.pop("query", None)
             for c in currency:
-                params["currency"] = c
-                params.pop("continuation", None)
-                continuation = True
-                while continuation is not None:
-                    ret = self._request(uri, params)
+                page: ParamsType = {**params, "currency": c}
+                if q is not None:
+                    page["query"] = q
+                while True:
+                    ret = self._request(self.__GET_TRANSACTION_LOG, page)
                     new_results = pd.DataFrame(ret["logs"])
                     frames.append(new_results.dropna(axis=1, how="all"))
-                    continuation = ret["continuation"]
-                    params["continuation"] = continuation
+                    if ret["continuation"] is None:
+                        break
+                    page["continuation"] = ret["continuation"]
         results = pd.concat(frames) if frames else pd.DataFrame()
         if "profit_as_cashflow" in results.columns:
             results = results.astype({"profit_as_cashflow": bool})

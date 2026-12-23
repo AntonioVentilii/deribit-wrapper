@@ -10,13 +10,12 @@ from .helpers import record_requests
 
 @pytest.fixture
 def trading():
-    client = Trading(
+    return Trading(
         env="test",
         client_id="dummy_id",
         client_secret="dummy_secret",
         simulated=True,
     )
-    return client
 
 
 @pytest.fixture

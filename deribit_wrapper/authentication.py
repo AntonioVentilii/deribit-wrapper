@@ -2,25 +2,20 @@
 
 from __future__ import absolute_import, annotations
 
-import hashlib
-import hmac
 import json
 import logging
-import os
 import time
 import uuid
 import warnings
 from typing import Any, Optional
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
-from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from requests import Session
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from .base import DeribitBase
 from .exceptions import DeribitClientWarning, ServiceUnavailable, RequestError
+from .signing import load_private_key, sign_with_private_key, sign_with_secret
 from .utilities import ParamsType, ScopeType, seconds_to_hms
 
 logger = logging.getLogger(__name__)
@@ -386,43 +381,22 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         if self._loaded_private_key is not None:
             return self._loaded_private_key
 
-        pkey = self._private_key
-        if isinstance(pkey, (str, bytes)):
-            pkey_bytes = pkey.encode("utf-8") if isinstance(pkey, str) else pkey
-            # a str without a PEM header is a path, not key material
-            if isinstance(pkey, str) and "-----BEGIN" not in pkey:
-                if not os.path.isfile(pkey):
-                    raise ValueError(
-                        f"private_key is neither PEM content nor a readable file: {pkey!r}"
-                    )
-                with open(pkey, "rb") as f:
-                    pkey_bytes = f.read()
-            password = self._private_key_password
-            if isinstance(password, str):
-                password = password.encode("utf-8")
-            try:
-                pkey = load_pem_private_key(pkey_bytes, password=password)
-            except TypeError as exc:
-                raise ValueError(
-                    "This private key is encrypted; pass private_key_password."
-                ) from exc
-
-        self._loaded_private_key = pkey
-        return pkey
+        self._loaded_private_key = load_private_key(
+            self._private_key, self._private_key_password
+        )
+        return self._loaded_private_key
 
     def _generate_signature(self, timestamp: int, nonce: str, data: str = "") -> str:
         r"""Generate the cryptographic signature for client_signature authentication.
 
         Message to sign format: timestamp + "\n" + nonce + "\n" + data
         """
-        message_bytes = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
+        message = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
 
         if self._auth_method == "signature":
             if not self.client_secret:
                 raise ValueError("Cannot generate signature without Client Secret")
-            return hmac.new(
-                self.client_secret.encode("utf-8"), message_bytes, hashlib.sha256
-            ).hexdigest()
+            return sign_with_secret(self.client_secret, message)
 
         if self._auth_method != "asymmetric":
             raise ValueError(
@@ -433,16 +407,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         if not self._private_key:
             raise ValueError("Cannot generate asymmetric signature without Private Key")
 
-        pkey = self._load_private_key()
-        if isinstance(pkey, ed25519.Ed25519PrivateKey):
-            return pkey.sign(message_bytes).hex()
-        if isinstance(pkey, rsa.RSAPrivateKey):
-            return pkey.sign(message_bytes, padding.PKCS1v15(), hashes.SHA256()).hex()
-        if isinstance(pkey, ec.EllipticCurvePrivateKey):
-            return pkey.sign(message_bytes, ec.ECDSA(hashes.SHA256())).hex()
-        raise ValueError(
-            f"Unsupported private key type for signing: {type(pkey).__name__}."
-        )
+        return sign_with_private_key(self._load_private_key(), message)
 
     def get_new_token(
         self, use_refresh_token_if_available: bool = True, expires_in: int = 0

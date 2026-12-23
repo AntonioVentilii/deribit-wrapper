@@ -31,6 +31,7 @@ from .utilities import (
     create_multilevel_df,
     from_dt_to_ts,
     seconds_to_hms,
+    to_list,
 )
 
 logger = logging.getLogger(__name__)
@@ -89,12 +90,8 @@ class AccountManagement(MarketData):
         params = {"currency": "", "extended": True}
         if subaccount_id is not None:
             params["subaccount_id"] = subaccount_id
-        if currency is None:
-            currency = self.currencies
-        elif not isinstance(currency, list):
-            currency = [currency]
         frames = []
-        for c in currency:
+        for c in self._currencies_or_all(currency):
             params["currency"] = c
             r = self._request(uri, params)
             frames.append(pd.DataFrame({k: [v] for k, v in r.items()}))
@@ -351,14 +348,10 @@ class AccountManagement(MarketData):
         params: ParamsType = {"currency": ""}
         if kind is not None:
             params["kind"] = kind
-        if currency is None:
-            currency = self.currencies
-        elif not isinstance(currency, list):
-            currency = [currency]
         if subaccount_id is not None:
             params["subaccount_id"] = subaccount_id
         frames = []
-        for c in currency:
+        for c in self._currencies_or_all(currency):
             params["currency"] = c
             frames.append(pd.DataFrame(self._request(uri, params)))
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
@@ -375,13 +368,8 @@ class AccountManagement(MarketData):
         end = end or DEFAULT_END
         uri = self.__GET_TRANSACTION_LOG
         params: ParamsType = {}
-        queries: list[str | None] = (
-            [query] if not isinstance(query, list) else list(query)
-        )
-        if currency is None:
-            currency = self.currencies
-        elif not isinstance(currency, list):
-            currency = [currency]
+        queries: list[str | None] = [None] if query is None else [*to_list(query)]
+        currency = self._currencies_or_all(currency)
         params["start_timestamp"] = from_dt_to_ts(pd.to_datetime(start, utc=True))
         params["end_timestamp"] = from_dt_to_ts(pd.to_datetime(end, utc=True))
         frames = []

@@ -20,6 +20,7 @@ from .utilities import (
     StrikeType,
     from_dt_to_ts,
     from_ts_to_dt,
+    to_list,
 )
 
 logger = logging.getLogger(__name__)
@@ -119,6 +120,9 @@ class MarketData(Authentication):
         sorted_currency_list = sorted(currency_list)
         return sorted_currency_list
 
+    def _currencies_or_all(self, currencies: str | list[str] | None) -> list[str]:
+        return self.currencies if currencies is None else to_list(currencies)
+
     def get_complete_market_book(self) -> pd.DataFrame:
         """Return the book summary for every supported currency."""
         return self.get_market_book(currency=self.currencies)
@@ -134,11 +138,11 @@ class MarketData(Authentication):
         if currency is not None:
             uri = self.__GET_BOOK_BY_CURRENCY_URI
             key = "currency"
-            values = [currency] if isinstance(currency, str) else currency
+            values = to_list(currency)
         elif instrument is not None:
             uri = self.__GET_BOOK_BY_INSTRUMENT_URI
             key = "instrument_name"
-            values = [instrument] if isinstance(instrument, str) else instrument
+            values = to_list(instrument)
         else:
             raise ValueError("Either 'currency' or 'instrument' must be provided.")
         frames = []
@@ -194,12 +198,8 @@ class MarketData(Authentication):
         params = {"currency": "", "expired": False}
         if kind is not None:
             params["kind"] = kind
-        if currencies is None:
-            currencies = self.currencies
-        else:
-            currencies = [currencies] if isinstance(currencies, str) else currencies
         frames = []
-        for currency in currencies:
+        for currency in self._currencies_or_all(currencies):
             params["currency"] = currency
             params["expired"] = False
             frames.append(pd.DataFrame(self._request(uri, params)))
@@ -382,10 +382,7 @@ class MarketData(Authentication):
         df = self.get_instruments()
         df.set_index("instrument_name", inplace=True)
         if instruments is not None:
-            wanted = (
-                [instruments] if isinstance(instruments, str) else list(instruments)
-            )
-            df = df.loc[wanted, :]
+            df = df.loc[to_list(instruments), :]
         return df["min_trade_amount"]
 
     def check_min_trade_amount(self, orders: OrdersType) -> bool:

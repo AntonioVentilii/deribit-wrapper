@@ -27,6 +27,11 @@ DEFAULT_START = "2000-01-01"
 DEFAULT_END = "now"
 
 
+def to_list(values: str | list[str]) -> list[str]:
+    """Return the values as a list; a single string is a list of one."""
+    return [values] if isinstance(values, str) else list(values)
+
+
 def from_ts_to_dt(timestamp: int | float, milliseconds: bool = True) -> datetime:
     """Convert an epoch timestamp (ms by default) to a naive UTC datetime."""
     ts = timestamp * 1e9

@@ -95,7 +95,7 @@ class MarketData(Authentication):
         )
         self.progress_bar_desc = progress_bar_desc
 
-    def get_contract_size(self, asset: str) -> Any:
+    def get_contract_size(self, asset: str) -> float | JsonDict:
         """Return the contract size for an instrument, or {} if unavailable."""
         uri = self.__GET_CONTRACT_SIZE_URI
         params = {"instrument_name": asset}

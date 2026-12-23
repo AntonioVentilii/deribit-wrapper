@@ -13,7 +13,7 @@ import pandas as pd
 from progressbar import progressbar
 
 from .account_management import AccountManagement
-from .utilities import DEFAULT_END, DEFAULT_START, OrdersType, ParamsType
+from .utilities import DEFAULT_END, DEFAULT_START, OrdersType, ParamsType, to_list
 
 logger = logging.getLogger(__name__)
 
@@ -323,18 +323,15 @@ class Trading(AccountManagement):
             simulated = {"info": SIMULATION_INFO, "label": label}
             if currency is None:
                 return simulated
-            currencies = [currency] if not isinstance(currency, list) else currency
-            return {c: {**simulated, "currency": c} for c in currencies}
+            return {c: {**simulated, "currency": c} for c in to_list(currency)}
         uri = self.__CANCEL_BY_LABEL
         params = {
             "label": label,
         }
         if currency is None:
             return self._request(uri, params)
-        if not isinstance(currency, list):
-            currency = [currency]
         r = {}
-        for c in currency:
+        for c in to_list(currency):
             params["currency"] = c
             r[c] = self._request(uri, params)
         return r
@@ -354,10 +351,10 @@ class Trading(AccountManagement):
             # resolving currency=None reads the public currency list, exactly as
             # live mode does, so the simulated result keeps the same keys; no
             # private endpoint is touched
-            currencies = self.currencies if currency is None else currency
-            if not isinstance(currencies, list):
-                currencies = [currencies]
-            return {c: {**simulated, "currency": c} for c in currencies}
+            return {
+                c: {**simulated, "currency": c}
+                for c in self._currencies_or_all(currency)
+            }
         uri = self.__CANCEL_ALL_BY_KIND_OR_TYPE
         params = {
             "currency": "",
@@ -366,12 +363,8 @@ class Trading(AccountManagement):
             params["kind"] = kind
         if order_type is not None:
             params["type"] = order_type
-        if currency is None:
-            currency = self.currencies
-        elif not isinstance(currency, list):
-            currency = [currency]
         r = {}
-        for c in currency:
+        for c in self._currencies_or_all(currency):
             params["currency"] = c
             r[c] = self._request(uri, params)
         return r

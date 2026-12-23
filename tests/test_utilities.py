@@ -2,7 +2,12 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from deribit_wrapper.utilities import from_dt_to_ts, from_ts_to_dt, seconds_to_hms
+from deribit_wrapper.utilities import (
+    from_dt_to_ts,
+    from_ts_to_dt,
+    seconds_to_hms,
+    to_list,
+)
 
 
 def test_from_dt_to_ts_milliseconds():
@@ -70,3 +75,9 @@ def test_from_dt_to_ts_keeps_millisecond_precision():
 
 def test_from_dt_to_ts_seconds_truncates_subseconds():
     assert from_dt_to_ts("2024-01-01 00:00:00.999", milliseconds=False) == 1704067200
+
+
+def test_to_list_accepts_one_or_many():
+    assert to_list("BTC") == ["BTC"]
+    assert to_list(["BTC", "ETH"]) == ["BTC", "ETH"]
+    assert to_list([]) == []

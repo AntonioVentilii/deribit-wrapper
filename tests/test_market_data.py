@@ -11,6 +11,8 @@ from deribit_wrapper.market_data import (
     name_option,
 )
 
+from .helpers import record_requests_by_uri
+
 
 @pytest.fixture(autouse=True)
 def _force_c_time_locale():
@@ -24,19 +26,6 @@ def _force_c_time_locale():
 @pytest.fixture
 def market_data():
     return MarketData(env="test", client_id="dummy_id", client_secret="dummy_secret")
-
-
-def make_request_mock(mocker, market_data, responses):
-    """Patch _request to answer by URI from a dict, recording calls."""
-    calls = []
-
-    def fake_request(uri, params, give_results=True):
-        calls.append((uri, dict(params)))
-        value = responses[uri]
-        return value(params) if callable(value) else value
-
-    mocker.patch.object(market_data, "_request", side_effect=fake_request)
-    return calls
 
 
 def test_name_future():
@@ -60,19 +49,19 @@ def test_name_instrument_without_strike_is_future_name():
 
 
 def test_get_contract_size(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker, market_data, {"/public/get_contract_size": {"contract_size": 10}}
     )
     assert market_data.get_contract_size("BTC-PERPETUAL") == 10
 
 
 def test_get_contract_size_missing_key_returns_empty(mocker, market_data):
-    make_request_mock(mocker, market_data, {"/public/get_contract_size": {}})
+    record_requests_by_uri(mocker, market_data, {"/public/get_contract_size": {}})
     assert market_data.get_contract_size("UNKNOWN") == {}
 
 
 def test_currencies_sorted(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {
@@ -94,7 +83,7 @@ def test_get_instrument_getters(mocker, market_data):
         "kind": "future",
         "expiration_timestamp": 1711699200000,
     }
-    make_request_mock(mocker, market_data, {"/public/get_instrument": instrument})
+    record_requests_by_uri(mocker, market_data, {"/public/get_instrument": instrument})
     assert market_data.get_base_currency("BTC-29MAR24") == "BTC"
     assert market_data.get_min_trade_amount("BTC-29MAR24") == 0.1
     assert market_data.get_kind("BTC-29MAR24") == "future"
@@ -120,7 +109,7 @@ def test_get_instruments_dedups_expired_and_active(mocker, market_data):
         },
     ]
     # same payload returned for expired=False and expired=True: must dedup
-    make_request_mock(mocker, market_data, {"/public/get_instruments": rows})
+    record_requests_by_uri(mocker, market_data, {"/public/get_instruments": rows})
     df = market_data.get_instruments(currencies="BTC")
     assert len(df) == 2
     assert list(df["instrument_name"]) == ["BTC-29MAR24", "BTC-28JUN24"]
@@ -135,30 +124,32 @@ def test_get_instruments_as_list(mocker, market_data):
             "expiration_timestamp": 2,
         }
     ]
-    make_request_mock(mocker, market_data, {"/public/get_instruments": rows})
+    record_requests_by_uri(mocker, market_data, {"/public/get_instruments": rows})
     assert market_data.get_instruments(currencies="BTC", as_list=True) == [
         "BTC-29MAR24"
     ]
 
 
 def test_get_instruments_as_list_empty(mocker, market_data):
-    make_request_mock(mocker, market_data, {"/public/get_instruments": []})
+    record_requests_by_uri(mocker, market_data, {"/public/get_instruments": []})
     assert market_data.get_instruments(currencies="BTC", as_list=True) == []
 
 
 def test_get_instruments_kind_forwarded(mocker, market_data):
-    calls = make_request_mock(mocker, market_data, {"/public/get_instruments": []})
+    calls = record_requests_by_uri(mocker, market_data, {"/public/get_instruments": []})
     market_data.get_instruments(currencies="BTC", kind="option")
     assert all(params["kind"] == "option" for _, params in calls)
 
 
 def test_last_price(mocker, market_data):
-    make_request_mock(mocker, market_data, {"/public/ticker": {"last_price": 42000.5}})
+    record_requests_by_uri(
+        mocker, market_data, {"/public/ticker": {"last_price": 42000.5}}
+    )
     assert market_data.last_price("BTC-PERPETUAL") == 42000.5
 
 
 def test_last_price_falls_back_to_mark_price(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {"/public/ticker": {"last_price": None, "mark_price": 41000.0}},
@@ -167,7 +158,7 @@ def test_last_price_falls_back_to_mark_price(mocker, market_data):
 
 
 def test_last_price_unavailable_raises(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {"/public/ticker": {"last_price": None, "mark_price": None}},
@@ -177,7 +168,7 @@ def test_last_price_unavailable_raises(mocker, market_data):
 
 
 def test_mid_price(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {"/public/ticker": {"best_bid_price": 100.0, "best_ask_price": 102.0}},
@@ -186,7 +177,7 @@ def test_mid_price(mocker, market_data):
 
 
 def test_mid_price_only_bid(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {"/public/ticker": {"best_bid_price": 100.0, "best_ask_price": None}},
@@ -195,7 +186,7 @@ def test_mid_price_only_bid(mocker, market_data):
 
 
 def test_mid_price_only_ask(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {"/public/ticker": {"best_bid_price": None, "best_ask_price": 102.0}},
@@ -204,7 +195,7 @@ def test_mid_price_only_ask(mocker, market_data):
 
 
 def test_mid_price_falls_back_to_mark(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {
@@ -269,7 +260,7 @@ def test_get_nth_future_empty_returns_none(mocker, market_data):
 
 def test_get_market_data_history(mocker, market_data):
     ticks = [1704067200000, 1704153600000]
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {
@@ -290,7 +281,7 @@ def test_get_market_data_history(mocker, market_data):
 
 
 def test_get_market_data_history_no_data(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {"/public/get_tradingview_chart_data": {"status": "no_data"}},
@@ -300,7 +291,7 @@ def test_get_market_data_history_no_data(mocker, market_data):
 
 
 def test_get_market_book_by_currency(mocker, market_data):
-    calls = make_request_mock(
+    calls = record_requests_by_uri(
         mocker,
         market_data,
         {
@@ -315,7 +306,7 @@ def test_get_market_book_by_currency(mocker, market_data):
 
 
 def test_get_market_book_by_currency_list(mocker, market_data):
-    calls = make_request_mock(
+    calls = record_requests_by_uri(
         mocker,
         market_data,
         {
@@ -330,7 +321,7 @@ def test_get_market_book_by_currency_list(mocker, market_data):
 
 
 def test_get_market_book_by_instrument(mocker, market_data):
-    calls = make_request_mock(
+    calls = record_requests_by_uri(
         mocker,
         market_data,
         {
@@ -348,7 +339,7 @@ def test_get_market_book_by_instrument(mocker, market_data):
 
 
 def test_get_market_book_single_instrument_string(mocker, market_data):
-    make_request_mock(
+    record_requests_by_uri(
         mocker,
         market_data,
         {
@@ -373,7 +364,7 @@ def test_get_complete_market_book_covers_all_currencies(mocker, market_data):
         new_callable=mocker.PropertyMock,
         return_value=["BTC", "ETH"],
     )
-    calls = make_request_mock(
+    calls = record_requests_by_uri(
         mocker,
         market_data,
         {

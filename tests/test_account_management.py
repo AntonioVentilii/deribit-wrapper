@@ -11,25 +11,14 @@ from deribit_wrapper.exceptions import (
     WaitRequiredError,
 )
 
+from .helpers import record_requests
+
 
 @pytest.fixture
 def account():
     return AccountManagement(
         env="test", client_id="dummy_id", client_secret="dummy_secret"
     )
-
-
-def record_requests(mocker, client, response=None):
-    calls = []
-
-    def fake_request(uri, params, give_results=True):
-        calls.append((uri, dict(params)))
-        if callable(response):
-            return response(uri, dict(params))
-        return {} if response is None else response
-
-    mocker.patch.object(client, "_request", side_effect=fake_request)
-    return calls
 
 
 def test_get_account_summary_single_currency(mocker, account):

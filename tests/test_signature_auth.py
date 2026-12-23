@@ -57,10 +57,8 @@ def test_symmetric_signature_calculation():
     sig = auth._generate_signature(timestamp, nonce, data)
 
     # Manually calculate expected signature
-    message = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
-    expected = hmac.new(
-        client_secret.encode("utf-8"), message, hashlib.sha256
-    ).hexdigest()
+    message = f"{timestamp}\n{nonce}\n{data}".encode()
+    expected = hmac.new(client_secret.encode(), message, hashlib.sha256).hexdigest()
 
     assert sig == expected
 

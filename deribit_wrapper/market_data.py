@@ -254,11 +254,7 @@ class MarketData(Authentication):
         self, currencies: Optional[str | list[str]] = None, as_list: bool = False
     ) -> pd.DataFrame | list[str]:
         """Return future instruments for the given currencies."""
-        if as_list:
-            return self.get_instruments(
-                currencies=currencies, kind="future", as_list=True
-            )
-        return self.get_instruments(currencies=currencies, kind="future")
+        return self.get_instruments(currencies, kind="future", as_list=as_list)
 
     @overload
     def get_option_instruments(
@@ -293,11 +289,7 @@ class MarketData(Authentication):
         self, currencies: Optional[str | list[str]] = None, as_list: bool = False
     ) -> pd.DataFrame | list[str]:
         """Return option instruments for the given currencies."""
-        if as_list:
-            return self.get_instruments(
-                currencies=currencies, kind="option", as_list=True
-            )
-        return self.get_instruments(currencies=currencies, kind="option")
+        return self.get_instruments(currencies, kind="option", as_list=as_list)
 
     def get_nth_future(
         self, currency: str, n: int, ref_date: Optional[datetime] = None

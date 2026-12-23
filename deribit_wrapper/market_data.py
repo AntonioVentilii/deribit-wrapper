@@ -190,7 +190,6 @@ class MarketData(Authentication):
         as_list: bool = False,
     ) -> pd.DataFrame | list[str]:
         """Return active and expired instruments, deduplicated and sorted."""
-        uri = self.__GET_INSTRUMENTS_URI
         params = {} if kind is None else {"kind": kind}
         if currencies is None:
             currencies = self.currencies
@@ -200,7 +199,8 @@ class MarketData(Authentication):
         for currency in currencies:
             for expired in (False, True):
                 r = self._request(
-                    uri, {"currency": currency, "expired": expired, **params}
+                    self.__GET_INSTRUMENTS_URI,
+                    {"currency": currency, "expired": expired, **params},
                 )
                 frames.append(pd.DataFrame(r))
         ret = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()

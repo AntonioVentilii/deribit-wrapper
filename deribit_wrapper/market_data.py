@@ -120,7 +120,7 @@ class MarketData(Authentication):
         sorted_currency_list = sorted(currency_list)
         return sorted_currency_list
 
-    def _currencies_or_all(self, currencies: Optional[str | list[str]]) -> list[str]:
+    def _currencies_or_all(self, currencies: str | list[str] | None) -> list[str]:
         return self.currencies if currencies is None else to_list(currencies)
 
     def get_complete_market_book(self) -> pd.DataFrame:

@@ -10,7 +10,6 @@ from datetime import datetime
 from typing import Optional, Any
 
 import pandas as pd
-from progressbar import progressbar
 
 from .account_management import AccountManagement
 from .utilities import DEFAULT_END, DEFAULT_START, OrdersType, ParamsType
@@ -92,12 +91,7 @@ class Trading(AccountManagement):
         """Return the trades belonging to the given order ids as a DataFrame."""
         uri = self.__GET_TRADE_BY_ORDER
         results = []
-        prefix = (
-            f"{self.progress_bar_desc}: Trades by order"
-            if self.progress_bar_desc
-            else "Trades by order"
-        )
-        for order_id in progressbar(order_ids, prefix=prefix, redirect_stdout=True):
+        for order_id in self._progress(order_ids, "Trades by order"):
             params = {"order_id": order_id}
             results += self._request(uri, params)
         ret = pd.DataFrame(results)
@@ -107,10 +101,7 @@ class Trading(AccountManagement):
         """Return the state of the given orders as a DataFrame."""
         uri = self.__GET_ORDER_STATE
         results = []
-        prefix = (
-            f"{self.progress_bar_desc}: Orders" if self.progress_bar_desc else "Orders"
-        )
-        for order_id in progressbar(order_ids, prefix=prefix, redirect_stdout=True):
+        for order_id in self._progress(order_ids, "Orders"):
             params = {"order_id": order_id}
             results.append(self._request(uri, params))
         ret = pd.DataFrame(results)

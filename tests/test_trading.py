@@ -20,7 +20,7 @@ def trading():
 def record_requests(mocker, client, response=None):
     calls = []
 
-    def fake_request(uri, params, give_results=True):
+    def fake_request(uri, params):
         calls.append((uri, dict(params)))
         if callable(response):
             return response(uri, params)

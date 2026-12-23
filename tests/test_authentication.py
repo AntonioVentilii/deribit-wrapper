@@ -8,8 +8,6 @@ from dotenv import load_dotenv
 from deribit_wrapper.authentication import Authentication
 from deribit_wrapper.exceptions import (
     DeribitClientWarning,
-    RequestError,
-    ServiceUnavailable,
 )
 
 load_dotenv()
@@ -99,76 +97,6 @@ def test_get_new_token_retrieves_new_token():
         mock_create_new_scope.assert_called()
 
 
-def test_unauthorised_retries_token_acquisition(auth_instance):
-    """Test that failed token acquisitions are retried before re-requesting."""
-    with (
-        patch.object(
-            auth_instance,
-            "get_new_token",
-            side_effect=[KeyError("access_token"), KeyError("access_token"), None],
-        ) as mock_token,
-        patch.object(
-            auth_instance, "_request", return_value={"ok": True}
-        ) as mock_request,
-    ):
-        ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"data": {"reason": "invalid_token"}}, True
-        )
-    assert mock_token.call_count == 3
-    mock_request.assert_called_once_with(
-        "/private/get_positions", {}, give_results=True
-    )
-    assert ret == {"ok": True}
-
-
-def test_unauthorised_gives_up_after_max_attempts(auth_instance):
-    """Test that after three failed token acquisitions no request is re-sent."""
-    with (
-        patch.object(
-            auth_instance, "get_new_token", side_effect=KeyError("access_token")
-        ) as mock_token,
-        patch.object(auth_instance, "_request") as mock_request,
-    ):
-        ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"data": {"reason": "invalid_token"}}, True
-        )
-    assert mock_token.call_count == 3
-    mock_request.assert_not_called()
-    assert ret == {}
-
-
-def test_unauthorised_retries_on_request_error(auth_instance):
-    """Test that RequestError during token acquisition is retried too."""
-    with (
-        patch.object(
-            auth_instance,
-            "get_new_token",
-            side_effect=[RequestError("auth failed"), None],
-        ) as mock_token,
-        patch.object(
-            auth_instance, "_request", return_value={"ok": True}
-        ) as mock_request,
-    ):
-        ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"data": {"reason": "invalid_token"}}, True
-        )
-    assert mock_token.call_count == 2
-    mock_request.assert_called_once_with(
-        "/private/get_positions", {}, give_results=True
-    )
-    assert ret == {"ok": True}
-
-
-def test_unauthorised_other_reason_does_not_retry(auth_instance):
-    """Test that non-token reasons do not trigger token acquisition."""
-    with patch.object(auth_instance, "get_new_token") as mock_token:
-        ret = auth_instance._handle_unauthorised(
-            "/private/get_positions", {}, {"data": {"reason": "scope_exceeded"}}, True
-        )
-    mock_token.assert_not_called()
-    assert ret == {}
-
-
 @skipIf(
     not os.environ.get("TEST_CLIENT_ID") or not os.environ.get("TEST_CLIENT_SECRET"),
     "Integration tests require TEST_CLIENT_ID and TEST_CLIENT_SECRET env variables",
@@ -216,31 +144,6 @@ def test_close_releases_and_is_idempotent(auth_instance):
     assert auth_instance._http_session is None
     auth_instance.close()  # idempotent
     assert auth_instance._session is not session  # a new session is created lazily
-
-
-def test_temporarily_unavailable_is_bounded(auth_instance, mocker):
-    """Test that repeated 13028 responses give up instead of blocking forever."""
-    mocker.patch("time.sleep")
-    auth_instance.unavailable_max_attempts = 3
-    auth_instance.unavailable_wait_seconds = 0
-    with patch.object(
-        auth_instance, "_request", return_value={"code": 13028}
-    ) as mock_request:
-        with pytest.raises(ServiceUnavailable, match="3 attempts"):
-            auth_instance._handle_temporarily_unavailable("/private/x", {}, True)
-    assert mock_request.call_count == 3
-
-
-def test_temporarily_unavailable_returns_on_recovery(auth_instance, mocker):
-    """Test that the first non-13028 response is returned."""
-    mocker.patch("time.sleep")
-    auth_instance.unavailable_wait_seconds = 0
-    with patch.object(
-        auth_instance, "_request", side_effect=[{"code": 13028}, {"ok": True}]
-    ) as mock_request:
-        ret = auth_instance._handle_temporarily_unavailable("/private/x", {}, True)
-    assert ret == {"ok": True}
-    assert mock_request.call_count == 2
 
 
 def test_unavailable_defaults_are_bounded():

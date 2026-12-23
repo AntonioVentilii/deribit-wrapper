@@ -18,6 +18,9 @@ def set_and_restore_timezone(monkeypatch):
     time.tzset()
 
 
+@pytest.mark.skipif(
+    not hasattr(time, "tzset"), reason="this platform cannot change its timezone"
+)
 @pytest.mark.parametrize("timezone", ["America/New_York", "Europe/Rome", "UTC"])
 def test_history_ends_now_in_every_timezone(mocker, set_timezone, timezone):
     set_timezone(timezone)

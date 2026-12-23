@@ -299,16 +299,11 @@ class AccountManagement(MarketData):
         self, margin_model: MarginModelType, subaccount_id: Optional[int] = None
     ) -> bool:
         """Return True if a margin model change would keep margin rates below 1."""
-        df = self._change_margin_model(
+        state = self._change_margin_model(
             margin_model, subaccount_id=subaccount_id, dry_run=True
-        )
-        df["check_initial_margin"] = df[("new_state", "initial_margin_rate")] < 1
-        df["check_maintenance_margin"] = (
-            df[("new_state", "maintenance_margin_rate")] < 1
-        )
-        return bool(
-            df[["check_initial_margin", "check_maintenance_margin"]].all().all()
-        )
+        )["new_state"]
+        rates = state[["initial_margin_rate", "maintenance_margin_rate"]]
+        return bool((rates < 1).all().all())
 
     def get_positions(
         self,

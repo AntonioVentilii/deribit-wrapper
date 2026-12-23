@@ -99,13 +99,12 @@ class Trading(AccountManagement):
 
     def get_orders(self, order_ids: list[str | int]) -> pd.DataFrame:
         """Return the state of the given orders as a DataFrame."""
-        uri = self.__GET_ORDER_STATE
-        results = []
-        for order_id in self._progress(order_ids, "Orders"):
-            params = {"order_id": order_id}
-            results.append(self._request(uri, params))
-        ret = pd.DataFrame(results)
-        return ret
+        return pd.DataFrame(
+            [
+                self._request(self.__GET_ORDER_STATE, {"order_id": order_id})
+                for order_id in self._progress(order_ids, "Orders")
+            ]
+        )
 
     def get_open_orders(self) -> pd.DataFrame:
         """Return all open orders as a DataFrame."""

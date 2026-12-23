@@ -144,9 +144,7 @@ class MarketData(Authentication):
         frames = []
         for value in values:
             r = self._request(uri, {key: value})
-            df_temp = pd.DataFrame(r)
-            df_temp.dropna(axis=1, how="all", inplace=True)
-            frames.append(df_temp)
+            frames.append(pd.DataFrame(r).dropna(axis=1, how="all"))
         ret = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         return ret
 
@@ -207,9 +205,8 @@ class MarketData(Authentication):
             frames.append(pd.DataFrame(self._request(uri, params)))
         ret = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         if not ret.empty:
-            ret.drop_duplicates(subset=["instrument_name"], inplace=True)
-            ret.sort_values(
-                by=["kind", "base_currency", "expiration_timestamp"], inplace=True
+            ret = ret.drop_duplicates(subset=["instrument_name"]).sort_values(
+                by=["kind", "base_currency", "expiration_timestamp"]
             )
         if as_list:
             return ret["instrument_name"].to_list() if not ret.empty else []
@@ -379,8 +376,7 @@ class MarketData(Authentication):
         self, instruments: Optional[str | list[str]] = None
     ) -> pd.Series:
         """Return minimum trade amounts as a Series indexed by instrument name."""
-        df = self.get_instruments()
-        df.set_index("instrument_name", inplace=True)
+        df = self.get_instruments().set_index("instrument_name")
         if instruments is not None:
             wanted = (
                 [instruments] if isinstance(instruments, str) else list(instruments)
@@ -459,7 +455,7 @@ class MarketData(Authentication):
         if status == "ok":
             df["datetime"] = df["ticks"].apply(from_ts_to_dt)
             df["date"] = df["datetime"].dt.date
-            df.set_index("date", inplace=True)
+            df = df.set_index("date")
         else:
             logger.warning("%s: no data found for asset %s", status, asset)
         return df
@@ -484,8 +480,6 @@ class MarketData(Authentication):
         for asset in progressbar(assets, prefix=prefix, redirect_stdout=True):
             ret = self.get_market_data_history(asset, start_date, end_date)
             ret["instrument_name"] = asset
-            ret.set_index("instrument_name", append=True, inplace=True)
-            frames.append(ret)
+            frames.append(ret.set_index("instrument_name", append=True))
         df = pd.concat(frames) if frames else pd.DataFrame()
-        df.sort_index(inplace=True)
-        return df
+        return df.sort_index()

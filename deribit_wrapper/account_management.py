@@ -403,8 +403,7 @@ class AccountManagement(MarketData):
         results = pd.concat(frames) if frames else pd.DataFrame()
         if "profit_as_cashflow" in results.columns:
             results = results.astype({"profit_as_cashflow": bool})
-        results.reset_index(drop=True, inplace=True)
-        return results
+        return results.reset_index(drop=True)
 
     def get_delivery_log(
         self,

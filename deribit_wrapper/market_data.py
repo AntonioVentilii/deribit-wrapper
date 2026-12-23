@@ -16,6 +16,7 @@ from .utilities import (
     DEFAULT_END,
     DEFAULT_START,
     DatetimeType,
+    JsonDict,
     OrdersType,
     StrikeType,
     from_dt_to_ts,
@@ -94,7 +95,7 @@ class MarketData(Authentication):
         )
         self.progress_bar_desc = progress_bar_desc
 
-    def get_contract_size(self, asset: str):
+    def get_contract_size(self, asset: str) -> float | JsonDict:
         """Return the contract size for an instrument, or {} if unavailable."""
         uri = self.__GET_CONTRACT_SIZE_URI
         params = {"instrument_name": asset}
@@ -106,7 +107,7 @@ class MarketData(Authentication):
             return {}
         return ret
 
-    def get_currencies(self) -> list[dict]:
+    def get_currencies(self) -> list[JsonDict]:
         """Return the raw list of currencies supported by the exchange."""
         ret = self._request(self.__GET_CURRENCY_URI, {})
         return ret
@@ -215,7 +216,7 @@ class MarketData(Authentication):
             return ret["instrument_name"].to_list() if not ret.empty else []
         return ret
 
-    def get_instrument(self, instrument: str) -> dict:
+    def get_instrument(self, instrument: str) -> JsonDict:
         """Return the full instrument definition for the given name."""
         uri = self.__GET_INSTRUMENT_URI
         params = {"instrument_name": instrument}
@@ -395,7 +396,7 @@ class MarketData(Authentication):
         ret = size >= self.min_trade_amount(instruments)
         return bool(ret.all())
 
-    def get_ticker(self, asset: str) -> dict:
+    def get_ticker(self, asset: str) -> JsonDict:
         """Return the ticker for an instrument."""
         uri = self.__GET_TICKER_URI
         params = {"instrument_name": asset}

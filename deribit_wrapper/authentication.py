@@ -21,7 +21,7 @@ from urllib3.util.retry import Retry
 
 from .base import DeribitBase
 from .exceptions import DeribitClientWarning, ServiceUnavailable, RequestError
-from .utilities import ParamsType, ScopeType, seconds_to_hms
+from .utilities import JsonDict, ParamsType, ScopeType, seconds_to_hms
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +99,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         private_key: str | bytes | Any | None = None,
         auth_method: Optional[str] = None,
         private_key_password: str | bytes | None = None,
-    ):
+    ) -> None:
         """Set credentials and infer the authentication method from the inputs."""
         if private_key_password is not None:
             self._private_key_password = private_key_password
@@ -136,7 +136,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             self._http_session = session
         return self._http_session
 
-    def close(self):
+    def close(self) -> None:
         """Close the underlying HTTP session and release its connections."""
         if self._http_session is not None:
             self._http_session.close()
@@ -191,9 +191,9 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         uri: str,
         params: ParamsType,
         error_code: int,
-        error_data: dict,
+        error_data: JsonDict,
         give_results: bool,
-    ) -> dict:
+    ) -> JsonDict:
         if error_code == 10028:
             return self._handle_too_many_requests(
                 uri, params, error_data, give_results=give_results
@@ -218,8 +218,8 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         return {}
 
     def _handle_too_many_requests(
-        self, uri: str, params: ParamsType, error_data: dict, give_results: bool
-    ) -> dict:
+        self, uri: str, params: ParamsType, error_data: JsonDict, give_results: bool
+    ) -> JsonDict:
         wait = error_data.get("wait", 1)
         # codeql[py/clear-text-logging-sensitive-data]
         logger.warning(
@@ -229,8 +229,8 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         return self._request(uri, params, give_results=give_results)
 
     def _handle_unauthorised(
-        self, uri: str, params: ParamsType, error_data: dict, give_results: bool
-    ) -> dict:
+        self, uri: str, params: ParamsType, error_data: JsonDict, give_results: bool
+    ) -> JsonDict:
         reason = error_data.get("reason")
         if reason == "invalid_token":
             max_attempts = 3
@@ -279,7 +279,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
     def _handle_temporarily_unavailable(
         self, uri: str, params: ParamsType, give_results: bool
-    ) -> dict:
+    ) -> JsonDict:
         max_attempts, wait = self._retry_budget()
         for i in range(max_attempts):
             logger.warning(
@@ -298,7 +298,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
     def _handle_settlement_in_progress(
         self, uri: str, params: ParamsType, give_results: bool
-    ) -> dict:
+    ) -> JsonDict:
         max_attempts = 60
         for i in range(max_attempts):
             logger.info(
@@ -314,7 +314,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
                 return ret
         return {}
 
-    def _handle_invalid_params(self, uri: str, error_data: dict):
+    def _handle_invalid_params(self, uri: str, error_data: JsonDict) -> None:
         param = error_data.get("param")
         reason = error_data.get("reason")
         # codeql[py/clear-text-logging-sensitive-data]
@@ -336,7 +336,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         buffer = 60
         return current_time >= self._token_expiry - buffer
 
-    def refresh_token_if_expired(self):
+    def refresh_token_if_expired(self) -> None:
         """Fetch a new access token if the current one is expired."""
         if self.is_token_expired():
             self.get_new_token()
@@ -381,7 +381,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         final_scope = " ".join(scope_parts)
         return final_scope
 
-    def _load_private_key(self):
+    def _load_private_key(self) -> Any:
         """Load and cache the private key from a path, PEM content, or key object."""
         if self._loaded_private_key is not None:
             return self._loaded_private_key
@@ -501,7 +501,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         r = self._request(uri, {})
         return r["result"]
 
-    def get_status(self) -> dict:
+    def get_status(self) -> JsonDict:
         """Return the Deribit platform status, including any locked currencies."""
         uri = self.__STATUS
         r = self._request(uri, {})
@@ -515,7 +515,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         """Return the list of currently locked indices."""
         return self.get_status().get("locked_indices", [])
 
-    def test(self) -> dict:
+    def test(self) -> JsonDict:
         """Call the API test endpoint and return its response."""
         uri = self.__TEST
         r = self._request(uri, {})

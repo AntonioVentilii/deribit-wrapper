@@ -25,6 +25,7 @@ from .market_data import MarketData
 from .utilities import (
     DEFAULT_END,
     DEFAULT_START,
+    JsonDict,
     MarginModelType,
     MarketOrderType,
     ParamsType,
@@ -129,7 +130,7 @@ class AccountManagement(MarketData):
         df = pd.DataFrame(r)
         return df
 
-    def get_api_key(self, api_key_id: int | str) -> dict:
+    def get_api_key(self, api_key_id: int | str) -> JsonDict:
         """Return the API key with the given id; raises if no key matches."""
         keys = self.list_api_keys()
         records = keys.to_dict(orient="records") if not keys.empty else []
@@ -137,9 +138,9 @@ class AccountManagement(MarketData):
         matches = [r for r in records if str(r.get("id")) == str(api_key_id)]
         if not matches:
             raise ValueError(f"API key {api_key_id} not found.")
-        return matches[0]
+        return {str(field): value for field, value in matches[0].items()}
 
-    def create_api_key(self, max_scope: str, name: Optional[str] = None) -> dict:
+    def create_api_key(self, max_scope: str, name: Optional[str] = None) -> JsonDict:
         """Create an API key with the given maximum scope and optional name."""
         uri = self.__CREATE_API_KEY
         params = {"max_scope": max_scope}
@@ -150,7 +151,7 @@ class AccountManagement(MarketData):
 
     def edit_api_key(
         self, api_key_id: int | str, max_scope: str, name: Optional[str] = None
-    ) -> dict:
+    ) -> JsonDict:
         """Edit an API key's maximum scope and optional name."""
         uri = self.__EDIT_API_KEY
         params = {"id": api_key_id, "max_scope": max_scope}
@@ -159,28 +160,28 @@ class AccountManagement(MarketData):
         r = self._request(uri, params)
         return r
 
-    def enable_api_key(self, api_key_id: int | str) -> dict:
+    def enable_api_key(self, api_key_id: int | str) -> JsonDict:
         """Enable the API key with the given id."""
         uri = self.__ENABLE_API_KEY
         params = {"id": api_key_id}
         r = self._request(uri, params)
         return r
 
-    def disable_api_key(self, api_key_id: int | str) -> dict:
+    def disable_api_key(self, api_key_id: int | str) -> JsonDict:
         """Disable the API key with the given id."""
         uri = self.__DISABLE_API_KEY
         params = {"id": api_key_id}
         r = self._request(uri, params)
         return r
 
-    def remove_api_key(self, api_key_id: int | str) -> dict:
+    def remove_api_key(self, api_key_id: int | str) -> JsonDict:
         """Remove the API key with the given id."""
         uri = self.__REMOVE_API_KEY
         params = {"id": api_key_id}
         r = self._request(uri, params)
         return r
 
-    def _get_subaccounts(self, with_portfolio: bool = False) -> list[dict]:
+    def _get_subaccounts(self, with_portfolio: bool = False) -> list[JsonDict]:
         uri = self.__GET_SUBACCOUNTS
         params = {"with_portfolio": with_portfolio}
         r = self._request(uri, params)
@@ -192,12 +193,14 @@ class AccountManagement(MarketData):
         df = pd.DataFrame(r)
         return df
 
-    def get_subaccounts_with_portfolio(self) -> list[dict]:
+    def get_subaccounts_with_portfolio(self) -> list[JsonDict]:
         """Return all subaccounts including their portfolios."""
         r = self._get_subaccounts(with_portfolio=True)
         return r
 
-    def get_subaccount(self, subaccount_id: int, with_portfolio: bool = False) -> dict:
+    def get_subaccount(
+        self, subaccount_id: int, with_portfolio: bool = False
+    ) -> JsonDict:
         """Return the subaccount with the given id, raising if not found."""
         r = self._get_subaccounts(with_portfolio=with_portfolio)
         for subaccount in r:
@@ -205,13 +208,13 @@ class AccountManagement(MarketData):
                 return subaccount
         raise ValueError(f"Subaccount {subaccount_id} not found.")
 
-    def create_subaccount(self) -> dict:
+    def create_subaccount(self) -> JsonDict:
         """Create a new subaccount."""
         uri = self.__CREATE_SUBACCOUNT
         r = self._request(uri, {})
         return r
 
-    def change_subaccount_name(self, subaccount_id: int, name: str) -> dict:
+    def change_subaccount_name(self, subaccount_id: int, name: str) -> JsonDict:
         """Rename a subaccount, mapping API errors to typed exceptions."""
         if len(name) > 32:
             raise ValueError(
@@ -241,7 +244,7 @@ class AccountManagement(MarketData):
 
     def remove_subaccount(
         self, subaccount_id: int, wait_if_over_limit: bool = False
-    ) -> dict:
+    ) -> JsonDict:
         """Remove a subaccount, optionally waiting out the rate limit."""
         uri = self.__REMOVE_SUBACCOUNT
         params = {"subaccount_id": subaccount_id}
@@ -432,7 +435,7 @@ class AccountManagement(MarketData):
 
     def get_portfolio_margins(
         self, orders: list[MarketOrderType], add_positions: bool = True
-    ) -> dict:
+    ) -> JsonDict:
         """Return portfolio margins for simulated positions, grouped by currency."""
         uri = self.__GET_PORTFOLIO_MARGINS
         data: dict[str, dict[str, float]] = {}

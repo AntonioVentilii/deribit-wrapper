@@ -31,12 +31,12 @@ class DeribitBase:
             self.instance_name = instance_name
 
     @property
-    def env(self):
+    def env(self) -> str:
         """Return the current environment key ('test' or 'prod')."""
         return self._env
 
     @env.setter
-    def env(self, value):
+    def env(self, value: str) -> None:
         if value not in self.__ENVS:
             raise ValueError(
                 f"Environment '{value}' not supported. "
@@ -48,7 +48,7 @@ class DeribitBase:
         logger.warning("Environment changed to %s.", self.env)
 
     @property
-    def api_url(self):
+    def api_url(self) -> str:
         """Return the full JSON-RPC API URL for the current environment."""
         env_url = self.__ENVS[self.env]
         url = env_url + self.__API_URL

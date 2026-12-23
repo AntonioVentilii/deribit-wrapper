@@ -10,6 +10,8 @@ import pandas as pd
 
 # a request payload: values are whatever the JSON-RPC endpoint accepts
 ParamsType = MutableMapping[str, Any]
+# an object of the API: Deribit adds fields without notice, so they stay open
+JsonDict = dict[str, Any]
 
 MarketOrderType = Tuple[str, float]
 LimitOrderType = Tuple[str, float, float]
@@ -55,7 +57,7 @@ def seconds_to_hms(seconds: int) -> str:
     return f"{h}h {m:02d}m {s:02d}s"
 
 
-def flatten_dict(d: dict, parent_key: str = "", sep: str = "_") -> dict:
+def flatten_dict(d: JsonDict, parent_key: str = "", sep: str = "_") -> JsonDict:
     """Flatten a nested dict, joining keys with the given separator."""
     items: list[tuple[str, Any]] = []
     for k, v in d.items():
@@ -67,7 +69,7 @@ def flatten_dict(d: dict, parent_key: str = "", sep: str = "_") -> dict:
     return dict(items)
 
 
-def create_multilevel_df(data: dict | list[dict]) -> pd.DataFrame:
+def create_multilevel_df(data: JsonDict | list[JsonDict]) -> pd.DataFrame:
     """Build a MultiIndex-column DataFrame from nested dicts."""
     sep = "___"
     if isinstance(data, dict):

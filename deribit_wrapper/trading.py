@@ -13,7 +13,7 @@ import pandas as pd
 from progressbar import progressbar
 
 from .account_management import AccountManagement
-from .utilities import DEFAULT_END, DEFAULT_START, OrdersType, ParamsType
+from .utilities import DEFAULT_END, DEFAULT_START, JsonDict, OrdersType, ParamsType
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ class Trading(AccountManagement):
 
     def instrument_margins(
         self, instrument: str, amount: float | int = 1, price: Optional[float] = None
-    ) -> dict:
+    ) -> JsonDict:
         """Return buy and sell margins for an instrument at a price."""
         if price is None:
             price = self.last_price(instrument)
@@ -161,11 +161,11 @@ class Trading(AccountManagement):
 
     def _error_handler(
         self,
-        ret: dict,
+        ret: JsonDict,
         uri: str,
-        params: dict,
+        params: JsonDict,
         exclude_codes: Optional[list[int]] = None,
-    ) -> dict:
+    ) -> JsonDict:
         exclude_codes = exclude_codes or []
         code = ret.get("code")
 
@@ -195,10 +195,10 @@ class Trading(AccountManagement):
     def _order_with_error_handling(
         self,
         uri: str,
-        params: dict,
+        params: JsonDict,
         handle_error: bool = True,
         exclude_codes: Optional[list[int]] = None,
-    ) -> dict:
+    ) -> JsonDict:
         ret = self._request(uri, params)
         if handle_error:
             ret = self._error_handler(ret, uri, params, exclude_codes=exclude_codes)
@@ -211,7 +211,7 @@ class Trading(AccountManagement):
         limit: Optional[float | int] = None,
         label: Optional[str] = None,
         reduce_only: bool = False,
-    ) -> dict:
+    ) -> JsonDict:
         label = None if label == "" else label
         if amount > 0:
             uri = self.__BUY
@@ -255,7 +255,7 @@ class Trading(AccountManagement):
         limit: Optional[float | int] = None,
         label: Optional[str] = None,
         reduce_only: bool = False,
-    ) -> dict:
+    ) -> JsonDict:
         """Place an order after a minimum-size check; placement errors are returned as {'error': ...}."""
         self.check_min_trade_amount([(asset, amount)])
         try:
@@ -273,12 +273,14 @@ class Trading(AccountManagement):
         amount: float | int,
         label: Optional[str] = None,
         reduce_only: bool = False,
-    ) -> dict:
+    ) -> JsonDict:
         """Place a market order for the given amount."""
         ret = self.order(asset, amount, label=label, reduce_only=reduce_only)
         return ret
 
-    def bulk_order(self, orders: OrdersType, label: Optional[str] = None) -> list[dict]:
+    def bulk_order(
+        self, orders: OrdersType, label: Optional[str] = None
+    ) -> list[JsonDict]:
         """Place multiple market or limit orders sequentially."""
         self.check_min_trade_amount(orders)
         ret = []
@@ -291,7 +293,9 @@ class Trading(AccountManagement):
             ret.append(self._order(asset, amount, limit=limit, label=label))
         return ret
 
-    def close_position(self, asset: str, limit: Optional[float | int] = None) -> dict:
+    def close_position(
+        self, asset: str, limit: Optional[float | int] = None
+    ) -> JsonDict:
         """Close a position at market, or at a limit price if given; simulated when simulated=True."""
         if self.simulated:
             ret = {
@@ -318,7 +322,7 @@ class Trading(AccountManagement):
 
     def _cancel_by_label(
         self, label: str, currency: Optional[str | list[str]] = None
-    ) -> dict:
+    ) -> JsonDict:
         if self.simulated:
             simulated = {"info": SIMULATION_INFO, "label": label}
             if currency is None:
@@ -345,7 +349,7 @@ class Trading(AccountManagement):
         kind: Optional[str] = None,
         order_type: Optional[str] = None,
         label: Optional[str] = None,
-    ) -> dict:
+    ) -> JsonDict:
         """Cancel orders by label, or by currency, kind, and type."""
         if label is not None:
             return self._cancel_by_label(label, currency)

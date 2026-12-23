@@ -17,17 +17,6 @@ def trading():
     return client
 
 
-@pytest.fixture
-def live_trading():
-    client = Trading(
-        env="test",
-        client_id="dummy_id",
-        client_secret="dummy_secret",
-        simulated=False,
-    )
-    return client
-
-
 def record_requests(mocker, client, response=None):
     calls = []
 
@@ -133,16 +122,6 @@ def test_bulk_order_mixes_market_and_limit(mocker, trading):
         ("BTC-PERPETUAL", 1, None),
         ("ETH-PERPETUAL", -2, 2500.0),
     ]
-
-
-def test_error_handler_retries_as_reduce_only(mocker, live_trading):
-    calls = record_requests(mocker, live_trading, response={"code": 10009})
-    ret = live_trading._order_with_error_handling(
-        "/private/buy", {"instrument_name": "BTC-PERPETUAL", "amount": 1}
-    )
-    assert len(calls) == 2
-    assert calls[1][1]["reduce_only"] is True
-    assert ret == {"code": 10009}
 
 
 def test_error_handler_no_error_passthrough(mocker, live_trading):

@@ -164,11 +164,8 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             if "result" in ret:
                 ret = ret["result"]
             elif "error" in ret:
-                ret = ret["error"]
-                error_code = ret.get("code")
-                error_data = ret.get("data", {})
                 return self._handle_error(
-                    uri, params, error_code, error_data, give_results=give_results
+                    uri, params, ret["error"], give_results=give_results
                 )
             else:
                 raise RequestError(ret)
@@ -190,17 +187,17 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         self,
         uri: str,
         params: ParamsType,
-        error_code: int,
-        error_data: dict,
+        error: dict,
         give_results: bool,
     ) -> dict:
+        error_code, error_data = error.get("code"), error.get("data", {})
         if error_code == 10028:
             return self._handle_too_many_requests(
                 uri, params, error_data, give_results=give_results
             )
         if error_code == 13009:
             return self._handle_unauthorised(
-                uri, params, error_data, give_results=give_results
+                uri, params, error, give_results=give_results
             )
         if error_code == 13028:
             return self._handle_temporarily_unavailable(
@@ -215,6 +212,10 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         else:
             # codeql[py/clear-text-logging-sensitive-data]
             logger.error("Error code %s for request %s.", error_code, uri)
+        return self._rejected_result(uri, error)
+
+    def _rejected_result(self, uri: str, error: dict) -> dict:  # pylint: disable=unused-argument
+        """Return what the caller of a rejected request gets; subclasses override it per endpoint."""
         return {}
 
     def _handle_too_many_requests(
@@ -229,10 +230,9 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         return self._request(uri, params, give_results=give_results)
 
     def _handle_unauthorised(
-        self, uri: str, params: ParamsType, error_data: dict, give_results: bool
+        self, uri: str, params: ParamsType, error: dict, give_results: bool
     ) -> dict:
-        reason = error_data.get("reason")
-        if reason == "invalid_token":
+        if error.get("data", {}).get("reason") == "invalid_token":
             max_attempts = 3
             for i in range(max_attempts):
                 logger.warning(
@@ -247,7 +247,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
                     # returns an error payload instead of a token
                     continue
                 return self._request(uri, params, give_results=give_results)
-        return {}
+        return self._rejected_result(uri, error)
 
     def _validated_timeout(self) -> float:
         """Return the request timeout, rejecting values that would disable it."""

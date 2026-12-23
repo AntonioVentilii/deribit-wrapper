@@ -1,9 +1,10 @@
 """Shared type aliases, constants, and conversion helpers."""
 
-from __future__ import absolute_import, annotations
+from __future__ import annotations
 
+from collections.abc import MutableMapping
 from datetime import datetime
-from typing import Any, List, Literal, MutableMapping, Tuple, Union, get_args
+from typing import Any, Literal, get_args
 
 import numpy as np
 import pandas as pd
@@ -11,11 +12,11 @@ import pandas as pd
 # a request payload: values are whatever the JSON-RPC endpoint accepts
 ParamsType = MutableMapping[str, Any]
 
-MarketOrderType = Tuple[str, float]
-LimitOrderType = Tuple[str, float, float]
-OrdersType = List[Union[MarketOrderType, LimitOrderType]]
-DatetimeType = Union[datetime, str, float]
-StrikeType = Union[str, float]
+MarketOrderType = tuple[str, float]
+LimitOrderType = tuple[str, float, float]
+OrdersType = list[MarketOrderType | LimitOrderType]
+DatetimeType = datetime | str | float
+StrikeType = str | float
 
 ScopeType = Literal["read", "read_write", "none"]
 SCOPES = list(get_args(ScopeType))

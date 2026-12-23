@@ -1,6 +1,6 @@
 """Authentication, token lifecycle, and the low-level JSON-RPC request layer."""
 
-from __future__ import absolute_import, annotations
+from __future__ import annotations
 
 import hashlib
 import hmac
@@ -10,7 +10,7 @@ import os
 import time
 import uuid
 import warnings
-from typing import Any, Optional
+from typing import Any
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
@@ -47,8 +47,8 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
     def __init__(
         self,
         env: str = "prod",
-        client_id: Optional[str] = None,
-        client_secret: Optional[str] = None,
+        client_id: str | None = None,
+        client_secret: str | None = None,
         private_key: str | bytes | Any | None = None,
         auth_method: str = "credentials",
         private_key_password: str | bytes | None = None,
@@ -95,9 +95,9 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
     def set_credentials(
         self,
         client_id: str | None,
-        client_secret: Optional[str] = None,
+        client_secret: str | None = None,
         private_key: str | bytes | Any | None = None,
-        auth_method: Optional[str] = None,
+        auth_method: str | None = None,
         private_key_password: str | bytes | None = None,
     ):
         """Set credentials and infer the authentication method from the inputs."""
@@ -343,11 +343,11 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
     def create_new_scope(
         self,
-        session_name: Optional[str] = None,
-        account: Optional[ScopeType] = None,
-        trade: Optional[ScopeType] = None,
-        wallet: Optional[ScopeType] = None,
-        block_trade: Optional[ScopeType] = None,
+        session_name: str | None = None,
+        account: ScopeType | None = None,
+        trade: ScopeType | None = None,
+        wallet: ScopeType | None = None,
+        block_trade: ScopeType | None = None,
         expires_in: int = 0,
         ip: str = "",
     ) -> str:
@@ -415,7 +415,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
         Message to sign format: timestamp + "\n" + nonce + "\n" + data
         """
-        message_bytes = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
+        message_bytes = f"{timestamp}\n{nonce}\n{data}".encode()
 
         if self._auth_method == "signature":
             if not self.client_secret:

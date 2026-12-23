@@ -10,6 +10,7 @@ import os
 import time
 import uuid
 import warnings
+from collections import Counter
 from typing import Any, Optional
 
 from cryptography.hazmat.primitives import hashes
@@ -33,6 +34,18 @@ UNAVAILABLE_WAIT_SECONDS = 60
 # requests has no default timeout, so without this a stalled connection
 # blocks the caller indefinitely; override per client via request_timeout
 REQUEST_TIMEOUT_SECONDS = 30
+
+# The codes of Deribit's errors that a request can recover from or explains itself
+TOO_MANY_REQUESTS = 10028
+SETTLEMENT_IN_PROGRESS = 10041
+UNAUTHORIZED = 13009
+TEMPORARILY_UNAVAILABLE = 13028
+INVALID_PARAMS = -32602
+
+# How many times one call waits, or renews its token, before it gives up
+RATE_LIMIT_MAX_ATTEMPTS = 60
+SETTLEMENT_MAX_ATTEMPTS = 60
+TOKEN_MAX_ATTEMPTS = 3
 
 
 class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attributes
@@ -142,8 +155,26 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             self._http_session.close()
             self._http_session = None
 
-    def _request(self, uri: str, params: ParamsType, give_results: bool = True) -> Any:
-        data = {"jsonrpc": "2.0", "id": 1, "method": uri, "params": params}
+    def _request(self, uri: str, params: ParamsType) -> Any:
+        # Counted for the whole call, so that a retry cannot start a budget of its own
+        failures: Counter[int | None] = Counter()
+        while True:
+            ret = self._post(uri, params)
+            if "result" in ret:
+                result = ret["result"]
+                return (
+                    result if isinstance(result, (dict, list)) else {"result": result}
+                )
+            if "error" not in ret:
+                raise RequestError(ret)
+            error = ret["error"]
+            error_code = error.get("code")
+            failures[error_code] += 1
+            if not self._can_retry(uri, error, failures[error_code]):
+                self._log_rejection(uri, error)
+                return self._rejected_result(uri, error)
+
+    def _post(self, uri: str, params: ParamsType) -> dict:
         headers = None
         if uri.startswith("/private"):
             token = self.access_token
@@ -152,102 +183,72 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
                     f"Cannot call the private endpoint {uri} without an access token."
                 )
             headers = {"Authorization": "bearer " + token}
-        r = self._session.post(
+        return self._session.post(
             url=self.api_url,
-            data=json.dumps(data),
+            data=json.dumps(
+                {"jsonrpc": "2.0", "id": 1, "method": uri, "params": params}
+            ),
             headers=headers,
             timeout=self._validated_timeout(),
-        )
+        ).json()
 
-        if give_results:
-            ret = r.json()
-            if "result" in ret:
-                ret = ret["result"]
-            elif "error" in ret:
-                return self._handle_error(
-                    uri, params, ret["error"], give_results=give_results
-                )
-            else:
-                raise RequestError(ret)
+    def _can_retry(self, uri: str, error: dict, failures: int) -> bool:
+        """Get ready to send a failed request again; False when it cannot be, or no more."""
+        error_code = error.get("code")
+        if error_code == TOO_MANY_REQUESTS:
+            return self._wait_out_rate_limit(error, failures)
+        # the auth request has no token to renew: it would call itself forever
+        if error_code == UNAUTHORIZED and uri != self.__AUTH:
+            return self._renew_token(error, failures)
+        if error_code == TEMPORARILY_UNAVAILABLE:
+            return self._wait_out_unavailability(failures)
+        if error_code == SETTLEMENT_IN_PROGRESS:
+            return self._wait_out_settlement(failures)
+        return False
 
-            if not isinstance(ret, dict) and not isinstance(ret, list):
-                ret = {"result": ret}
-
+    def _log_rejection(self, uri: str, error: dict):
+        if error.get("code") == INVALID_PARAMS:
+            data = error.get("data", {})
+            logger.error(
+                "Invalid params for request %s: param=%s, reason=%s",
+                uri,
+                data.get("param"),
+                data.get("reason"),
+            )
         else:
-            ret = r
-
-        return ret
-
-    # The logging calls in these handlers report `uri`, which is always one of the
-    # hardcoded endpoint constants above ("/private/buy", "/public/auth", ...) and
-    # never credential material. CodeQL's clear-text-logging query taints it
-    # because the params dict, which does carry client_secret on the auth grant,
-    # is threaded through the same handlers for the retry; hence the suppressions.
-    def _handle_error(
-        self,
-        uri: str,
-        params: ParamsType,
-        error: dict,
-        give_results: bool,
-    ) -> dict:
-        error_code, error_data = error.get("code"), error.get("data", {})
-        if error_code == 10028:
-            return self._handle_too_many_requests(
-                uri, params, error_data, give_results=give_results
-            )
-        if error_code == 13009:
-            return self._handle_unauthorised(
-                uri, params, error, give_results=give_results
-            )
-        if error_code == 13028:
-            return self._handle_temporarily_unavailable(
-                uri, params, give_results=give_results
-            )
-        if error_code == 10041:
-            return self._handle_settlement_in_progress(
-                uri, params, give_results=give_results
-            )
-        if error_code == -32602:
-            self._handle_invalid_params(uri, error_data)
-        else:
-            # codeql[py/clear-text-logging-sensitive-data]
-            logger.error("Error code %s for request %s.", error_code, uri)
-        return self._rejected_result(uri, error)
+            logger.error("Error code %s for request %s.", error.get("code"), uri)
 
     def _rejected_result(self, uri: str, error: dict) -> dict:  # pylint: disable=unused-argument
         """Return what the caller of a rejected request gets; subclasses override it per endpoint."""
         return {}
 
-    def _handle_too_many_requests(
-        self, uri: str, params: ParamsType, error_data: dict, give_results: bool
-    ) -> dict:
-        wait = error_data.get("wait", 1)
-        # codeql[py/clear-text-logging-sensitive-data]
-        logger.warning(
-            "Too many requests for URI %s. Waiting %s...", uri, seconds_to_hms(wait)
-        )
+    def _wait_out_rate_limit(self, error: dict, failures: int) -> bool:
+        if failures > RATE_LIMIT_MAX_ATTEMPTS:
+            return False
+        wait = error.get("data", {}).get("wait", 1)
+        logger.warning("Too many requests. Waiting %s...", seconds_to_hms(wait))
         time.sleep(wait)
-        return self._request(uri, params, give_results=give_results)
+        return True
 
-    def _handle_unauthorised(
-        self, uri: str, params: ParamsType, error: dict, give_results: bool
-    ) -> dict:
-        if error.get("data", {}).get("reason") == "invalid_token":
-            max_attempts = 3
-            for i in range(max_attempts):
-                logger.warning(
-                    "Invalid token. Trying to get a new one. Attempt %s of %s...",
-                    i + 1,
-                    max_attempts,
-                )
-                try:
-                    self.get_new_token()
-                except (RequestError, KeyError):
-                    # get_new_token raises KeyError when the auth endpoint
-                    # returns an error payload instead of a token
-                    continue
-                return self._request(uri, params, give_results=give_results)
-        return self._rejected_result(uri, error)
+    def _renew_token(self, error: dict, failures: int) -> bool:
+        if error.get("data", {}).get("reason") != "invalid_token":
+            return False
+        if failures > TOKEN_MAX_ATTEMPTS:
+            return False
+        for i in range(TOKEN_MAX_ATTEMPTS):
+            logger.warning(
+                "Invalid token. Trying to get a new one. Attempt %s of %s...",
+                i + 1,
+                TOKEN_MAX_ATTEMPTS,
+            )
+            try:
+                self.get_new_token()
+            except (RequestError, KeyError):
+                # get_new_token raises KeyError when the auth endpoint
+                # returns an error payload instead of a token
+                continue
+            return True
+        return False
 
     def _validated_timeout(self) -> float:
         """Return the request timeout, rejecting values that would disable it."""
@@ -277,50 +278,31 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             )
         return attempts, wait
 
-    def _handle_temporarily_unavailable(
-        self, uri: str, params: ParamsType, give_results: bool
-    ) -> dict:
+    def _wait_out_unavailability(self, failures: int) -> bool:
         max_attempts, wait = self._retry_budget()
-        for i in range(max_attempts):
-            logger.warning(
-                "Temporarily unavailable. Waiting %s [%s/%s]...",
-                seconds_to_hms(int(wait)),
-                i + 1,
-                max_attempts,
+        if failures > max_attempts:
+            raise ServiceUnavailable(
+                f"Service temporarily unavailable after {max_attempts} attempts."
             )
-            time.sleep(wait)
-            ret = self._request(uri, params, give_results=give_results)
-            if ret.get("code") != 13028:
-                return ret
-        raise ServiceUnavailable(
-            f"Service temporarily unavailable after {max_attempts} attempts."
+        logger.warning(
+            "Temporarily unavailable. Waiting %s [%s/%s]...",
+            seconds_to_hms(int(wait)),
+            failures,
+            max_attempts,
         )
+        time.sleep(wait)
+        return True
 
-    def _handle_settlement_in_progress(
-        self, uri: str, params: ParamsType, give_results: bool
-    ) -> dict:
-        max_attempts = 60
-        for i in range(max_attempts):
-            logger.info(
-                "Settlement in progress. Waiting 1 second [%s/%s]...",
-                i + 1,
-                max_attempts,
-            )
-            time.sleep(1)
-            ret = self._request(uri, params, give_results=give_results)
-            if isinstance(ret, dict) and ret.get("code") != 10041:
-                return ret
-            if not isinstance(ret, dict):
-                return ret
-        return {}
-
-    def _handle_invalid_params(self, uri: str, error_data: dict):
-        param = error_data.get("param")
-        reason = error_data.get("reason")
-        # codeql[py/clear-text-logging-sensitive-data]
-        logger.error(
-            "Invalid params for request %s: param=%s, reason=%s", uri, param, reason
+    def _wait_out_settlement(self, failures: int) -> bool:
+        if failures > SETTLEMENT_MAX_ATTEMPTS:
+            return False
+        logger.info(
+            "Settlement in progress. Waiting 1 second [%s/%s]...",
+            failures,
+            SETTLEMENT_MAX_ATTEMPTS,
         )
+        time.sleep(1)
+        return True
 
     @property
     def access_token(self) -> str | None:

@@ -445,8 +445,8 @@ class MarketData(Authentication):
         start_date = start_date or DEFAULT_START
         end_date = end_date or DEFAULT_END
         uri = self.__GET_MARKET_DATA_HISTORY
-        start_dt = from_dt_to_ts(pd.to_datetime(start_date))
-        end_dt = from_dt_to_ts(pd.to_datetime(end_date))
+        start_dt = from_dt_to_ts(start_date)
+        end_dt = from_dt_to_ts(end_date)
         params = {
             "instrument_name": asset,
             "start_timestamp": start_dt,

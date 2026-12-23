@@ -1,4 +1,5 @@
 import locale
+import time
 
 import pandas as pd
 import pytest
@@ -287,6 +288,20 @@ def test_get_market_data_history(mocker, market_data):
     assert df.index.name == "date"
     assert len(df) == 2
     assert list(df["close"]) == [101.0, 102.0]
+
+
+@pytest.mark.parametrize("timezone", ["America/New_York", "Europe/Rome", "UTC"])
+def test_history_ends_now_in_every_timezone(mocker, monkeypatch, market_data, timezone):
+    monkeypatch.setenv("TZ", timezone)
+    time.tzset()
+    calls = make_request_mock(
+        mocker, market_data, {"/public/get_tradingview_chart_data": lambda _: {}}
+    )
+    market_data.get_market_data_history("BTC-PERPETUAL")
+    monkeypatch.undo()
+    time.tzset()
+    end = calls[0][1]["end_timestamp"]
+    assert end == pytest.approx(time.time() * 1000, abs=60_000)
 
 
 def test_get_market_data_history_no_data(mocker, market_data):

@@ -5,16 +5,17 @@ import pytest
 
 from deribit_wrapper.trading import Trading
 
+from .helpers import record_requests
+
 
 @pytest.fixture
 def trading():
-    client = Trading(
+    return Trading(
         env="test",
         client_id="dummy_id",
         client_secret="dummy_secret",
         simulated=True,
     )
-    return client
 
 
 @pytest.fixture
@@ -26,19 +27,6 @@ def live_trading():
         simulated=False,
     )
     return client
-
-
-def record_requests(mocker, client, response=None):
-    calls = []
-
-    def fake_request(uri, params, give_results=True):
-        calls.append((uri, dict(params)))
-        if callable(response):
-            return response(uri, params)
-        return {} if response is None else response
-
-    mocker.patch.object(client, "_request", side_effect=fake_request)
-    return calls
 
 
 def test_simulated_buy_order(mocker, trading):

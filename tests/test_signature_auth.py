@@ -1,17 +1,12 @@
-import hmac
 import hashlib
-import os
-import uuid
+import hmac
+from unittest.mock import patch
+
 import pytest
-from unittest.mock import patch, MagicMock
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519
 
-from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
-from cryptography.hazmat.primitives.serialization import (
-    PrivateFormat,
-    NoEncryption,
-    Encoding,
-)
-
+from deribit_wrapper import DeribitClient
 from deribit_wrapper.authentication import Authentication
 from deribit_wrapper.exceptions import DeribitClientWarning
 
@@ -62,132 +57,66 @@ def test_symmetric_signature_calculation():
     sig = auth._generate_signature(timestamp, nonce, data)
 
     # Manually calculate expected signature
-    message = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
-    expected = hmac.new(
-        client_secret.encode("utf-8"), message, hashlib.sha256
-    ).hexdigest()
+    message = f"{timestamp}\n{nonce}\n{data}".encode()
+    expected = hmac.new(client_secret.encode(), message, hashlib.sha256).hexdigest()
 
     assert sig == expected
 
 
-def test_asymmetric_ed25519_signature_calculation():
-    """Test that Ed25519 asymmetric signature is generated and can be verified."""
-    private_key = ed25519.Ed25519PrivateKey.generate()
-    public_key = private_key.public_key()
+def _write_key(tmp_path, key, password=None):
+    enc = (
+        serialization.BestAvailableEncryption(password)
+        if password
+        else serialization.NoEncryption()
+    )
+    pem = key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=enc,
+    )
+    path = tmp_path / "key.pem"
+    path.write_bytes(pem)
+    return path, pem
 
+
+@pytest.mark.parametrize("form", ["key object", "PEM content", "file path"])
+def test_asymmetric_signature_is_verified_by_the_public_key(tmp_path, form):
+    """Test signing with each form the private key can be given in."""
+    key = ed25519.Ed25519PrivateKey.generate()
+    path, pem = _write_key(tmp_path, key)
+    private_key = {
+        "key object": key,
+        "PEM content": pem.decode("utf-8"),
+        "file path": str(path),
+    }[form]
     auth = Authentication(env="test", client_id="dummy_id", private_key=private_key)
-
-    timestamp = 1715678900000
-    nonce = "random_nonce"
-    data = ""
-
-    sig_hex = auth._generate_signature(timestamp, nonce, data)
-    sig_bytes = bytes.fromhex(sig_hex)
-
-    # Verify the signature using cryptography public key
-    message = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
-    public_key.verify(
-        sig_bytes, message
-    )  # Should not raise cryptography.exceptions.InvalidSignature
+    signature = auth._generate_signature(1715678900000, "random_nonce", "")
+    # raises InvalidSignature when the signature is wrong
+    key.public_key().verify(bytes.fromhex(signature), b"1715678900000\nrandom_nonce\n")
 
 
-def test_asymmetric_pem_string_signature_calculation():
-    """Test loading and signing with PEM private key string."""
-    private_key = ed25519.Ed25519PrivateKey.generate()
-    pem_bytes = private_key.private_bytes(
-        encoding=Encoding.PEM,
-        format=PrivateFormat.PKCS8,
-        encryption_algorithm=NoEncryption(),
-    )
-    pem_string = pem_bytes.decode("utf-8")
-
-    auth = Authentication(env="test", client_id="dummy_id", private_key=pem_string)
-
-    timestamp = 1715678900000
-    nonce = "random_nonce"
-    data = ""
-
-    sig_hex = auth._generate_signature(timestamp, nonce, data)
-    sig_bytes = bytes.fromhex(sig_hex)
-
-    message = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
-    private_key.public_key().verify(sig_bytes, message)
-
-
-def test_asymmetric_pem_file_signature_calculation(tmp_path):
-    """Test loading and signing with PEM private key file path."""
-    private_key = ed25519.Ed25519PrivateKey.generate()
-    pem_bytes = private_key.private_bytes(
-        encoding=Encoding.PEM,
-        format=PrivateFormat.PKCS8,
-        encryption_algorithm=NoEncryption(),
-    )
-
-    key_file = tmp_path / "private.pem"
-    key_file.write_bytes(pem_bytes)
-
-    auth = Authentication(env="test", client_id="dummy_id", private_key=str(key_file))
-
-    timestamp = 1715678900000
-    nonce = "random_nonce"
-    data = ""
-
-    sig_hex = auth._generate_signature(timestamp, nonce, data)
-    sig_bytes = bytes.fromhex(sig_hex)
-
-    message = f"{timestamp}\n{nonce}\n{data}".encode("utf-8")
-    private_key.public_key().verify(sig_bytes, message)
-
-
-@patch("deribit_wrapper.authentication.Authentication._request")
-def test_get_new_token_symmetric_signature(mock_request):
-    """Test get_new_token with symmetric client_signature grant."""
-    mock_request.return_value = token_mock_response
-
-    auth = Authentication(
-        env="test",
-        client_id="my_id",
-        client_secret="my_secret",
-        auth_method="signature",
-    )
-
-    token = auth.get_new_token()
-    assert token == "sig_access_token"
+@pytest.mark.parametrize(
+    "credentials",
+    [
+        {"client_secret": "my_secret", "auth_method": "signature"},
+        {"private_key": ed25519.Ed25519PrivateKey.generate()},
+    ],
+)
+def test_get_new_token_with_a_signature(credentials):
+    """Test the client_signature grant with a secret and with a private key."""
+    auth = Authentication(env="test", client_id="my_id", **credentials)
+    with patch.object(
+        auth, "_request", return_value=token_mock_response
+    ) as mock_request:
+        assert auth.get_new_token() == "sig_access_token"
 
     mock_request.assert_called_once()
-    call_args = mock_request.call_args[0]
-    uri = call_args[0]
-    params = call_args[1]
-
+    uri, params = mock_request.call_args.args
     assert uri == "/public/auth"
     assert params["grant_type"] == "client_signature"
     assert params["client_id"] == "my_id"
-    assert "timestamp" in params
-    assert "nonce" in params
-    assert "signature" in params
     assert params["data"] == ""
-
-
-@patch("deribit_wrapper.authentication.Authentication._request")
-def test_get_new_token_asymmetric_signature(mock_request):
-    """Test get_new_token with asymmetric client_signature grant."""
-    mock_request.return_value = token_mock_response
-    private_key = ed25519.Ed25519PrivateKey.generate()
-
-    auth = Authentication(env="test", client_id="my_id", private_key=private_key)
-
-    token = auth.get_new_token()
-    assert token == "sig_access_token"
-
-    mock_request.assert_called_once()
-    call_args = mock_request.call_args[0]
-    uri = call_args[0]
-    params = call_args[1]
-
-    assert uri == "/public/auth"
-    assert params["grant_type"] == "client_signature"
-    assert params["client_id"] == "my_id"
-    assert "signature" in params
+    assert {"timestamp", "nonce", "signature"} <= params.keys()
 
 
 def test_missing_credentials_warnings():
@@ -239,27 +168,7 @@ def test_missing_credentials_exceptions():
         auth_asym_token.get_new_token()
 
 
-def _write_key(tmp_path, key, password=None):
-    from cryptography.hazmat.primitives import serialization
-
-    enc = (
-        serialization.BestAvailableEncryption(password)
-        if password
-        else serialization.NoEncryption()
-    )
-    pem = key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=enc,
-    )
-    path = tmp_path / "key.pem"
-    path.write_bytes(pem)
-    return path, pem
-
-
 def test_encrypted_key_without_password_gives_clear_error(tmp_path):
-    from cryptography.hazmat.primitives.asymmetric import ed25519
-
     _, pem = _write_key(tmp_path, ed25519.Ed25519PrivateKey.generate(), b"hunter2")
     auth = Authentication(env="test", client_id="id", private_key=pem.decode())
     with pytest.raises(ValueError, match="private_key_password"):
@@ -267,8 +176,6 @@ def test_encrypted_key_without_password_gives_clear_error(tmp_path):
 
 
 def test_encrypted_key_with_password_signs(tmp_path):
-    from cryptography.hazmat.primitives.asymmetric import ed25519
-
     _, pem = _write_key(tmp_path, ed25519.Ed25519PrivateKey.generate(), b"hunter2")
     auth = Authentication(
         env="test",
@@ -288,16 +195,12 @@ def test_private_key_path_that_does_not_exist_is_reported(tmp_path):
 
 
 def test_private_key_loaded_from_file_path(tmp_path):
-    from cryptography.hazmat.primitives.asymmetric import ed25519
-
     path, _ = _write_key(tmp_path, ed25519.Ed25519PrivateKey.generate())
     auth = Authentication(env="test", client_id="id", private_key=str(path))
     assert auth._generate_signature(1, "nonce")
 
 
 def test_private_key_is_parsed_only_once(tmp_path):
-    from cryptography.hazmat.primitives.asymmetric import ed25519
-
     path, _ = _write_key(tmp_path, ed25519.Ed25519PrivateKey.generate())
     auth = Authentication(env="test", client_id="id", private_key=str(path))
     auth._generate_signature(1, "a")
@@ -324,9 +227,6 @@ def test_directory_path_is_rejected_not_opened(tmp_path):
 
 def test_private_key_password_reaches_the_client_constructor(tmp_path):
     """The password must be usable from DeribitClient, not just Authentication."""
-    from deribit_wrapper import DeribitClient
-    from cryptography.hazmat.primitives.asymmetric import ed25519
-
     _, pem = _write_key(tmp_path, ed25519.Ed25519PrivateKey.generate(), b"pw")
     client = DeribitClient(
         env="test",
@@ -339,8 +239,6 @@ def test_private_key_password_reaches_the_client_constructor(tmp_path):
 
 def test_changing_the_password_invalidates_the_cached_key(tmp_path):
     """Updating the password through set_credentials must drop the cached key."""
-    from cryptography.hazmat.primitives.asymmetric import ed25519
-
     _, pem = _write_key(tmp_path, ed25519.Ed25519PrivateKey.generate(), b"pw")
     auth = Authentication(env="test", client_id="id", private_key=pem.decode())
     with pytest.raises(ValueError, match="private_key_password"):

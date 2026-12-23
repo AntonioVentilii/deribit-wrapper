@@ -5,7 +5,10 @@ from unittest.mock import patch
 import pytest
 from dotenv import load_dotenv
 
-from deribit_wrapper.authentication import Authentication
+from deribit_wrapper.authentication import (
+    REQUEST_TIMEOUT_SECONDS,
+    Authentication,
+)
 from deribit_wrapper.exceptions import (
     DeribitClientWarning,
     RequestError,
@@ -275,33 +278,16 @@ def test_retry_budget_accepts_float_wait(auth_instance):
     )
 
 
-def test_request_sends_a_timeout(auth_instance, mocker):
-    """Test that every HTTP call carries a timeout so it cannot hang forever."""
+@pytest.mark.parametrize("timeout", [REQUEST_TIMEOUT_SECONDS, 5])
+def test_request_sends_a_timeout(auth_instance, mocker, timeout):
+    """Test that every HTTP call carries the default or the configured timeout."""
     session = mocker.MagicMock()
     session.post.return_value.json.return_value = {"result": {"ok": True}}
-    mocker.patch.object(
-        type(auth_instance),
-        "_session",
-        new_callable=mocker.PropertyMock,
-        return_value=session,
-    )
+    auth_instance._http_session = session
+    if timeout != REQUEST_TIMEOUT_SECONDS:
+        auth_instance.request_timeout = timeout
     auth_instance._request("/public/test", {})
-    assert session.post.call_args.kwargs["timeout"] == auth_instance.request_timeout
-
-
-def test_request_timeout_is_configurable(auth_instance, mocker):
-    """Test that a custom timeout is honoured."""
-    session = mocker.MagicMock()
-    session.post.return_value.json.return_value = {"result": {"ok": True}}
-    mocker.patch.object(
-        type(auth_instance),
-        "_session",
-        new_callable=mocker.PropertyMock,
-        return_value=session,
-    )
-    auth_instance.request_timeout = 5
-    auth_instance._request("/public/test", {})
-    assert session.post.call_args.kwargs["timeout"] == 5
+    assert session.post.call_args.kwargs["timeout"] == timeout
 
 
 @pytest.mark.parametrize("bad", [None, 0, -1, "30", True])

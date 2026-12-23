@@ -57,5 +57,5 @@ the publish workflow builds and uploads the package to PyPI automatically.
 ## Reporting issues
 
 Use the [issue tracker](https://github.com/AntonioVentilii/deribit-wrapper/issues).
-Include the library version, Python version, and a minimal reproduction —
-never include real API credentials in an issue.
+Include the library version, Python version, and a minimal reproduction.
+Never include real API credentials in an issue.

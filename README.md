@@ -34,8 +34,8 @@ Instantiate the `DeribitClient` class with the appropriate parameters:
 - `client_id`: Your Deribit client ID.
 - `client_secret`: Your Deribit client secret.
 - `env`: Which Deribit environment to talk to, `'test'` or `'prod'`. **Defaults to `'prod'`.**
-- `simulated`: Defaults to `True`. Every state-changing trading call — `order`, `market_order`,
-  `bulk_order`, `close_position` and `cancel_orders` — returns a simulated result instead of submitting
+- `simulated`: Defaults to `True`. Every state-changing trading call (`order`, `market_order`,
+  `bulk_order`, `close_position` and `cancel_orders`) returns a simulated result instead of submitting
   anything. It does **not** change the environment.
 
 > **⚠️ `simulated` is not an environment switch.** `env` alone decides whether you are on production or
@@ -43,7 +43,7 @@ Instantiate the `DeribitClient` class with the appropriate parameters:
 > (balances, positions, transaction logs); only the trading calls above are simulated. To keep
 > everything off production, pass `env="test"`.
 
-Example — production reads, simulated order placement (the defaults):
+Example: production reads, simulated order placement (the defaults):
 
 ```python
 from deribit_wrapper import DeribitClient
@@ -51,7 +51,7 @@ from deribit_wrapper import DeribitClient
 client = DeribitClient(client_id="your_client_id", client_secret="your_client_secret")
 ```
 
-Example — fully isolated on the test environment:
+Example: fully isolated on the test environment:
 
 ```python
 client = DeribitClient(
@@ -61,7 +61,7 @@ client = DeribitClient(
 )
 ```
 
-Example — placing real orders (production, nothing simulated):
+Example: placing real orders (production, nothing simulated):
 
 ```python
 client = DeribitClient(
@@ -90,13 +90,13 @@ client = DeribitClient(
 
 ### Trading
 
-- **Place an Order:** `order(asset, amount, limit=None, label=None, reduce_only=False)` — simulated when
+- **Place an Order:** `order(asset, amount, limit=None, label=None, reduce_only=False)`; simulated when
   `simulated=True`
-- **Place a Market Order:** `market_order(asset, amount, label=None, reduce_only=False)` — simulated when
+- **Place a Market Order:** `market_order(asset, amount, label=None, reduce_only=False)`; simulated when
   `simulated=True`
-- **Bulk Orders:** `bulk_order(orders, label=None)` — simulated when `simulated=True`
-- **Close a Position:** `close_position(asset, limit=None)` — simulated when `simulated=True`
-- **Cancel Orders:** `cancel_orders(currency=None, kind=None, order_type=None, label=None)` — simulated
+- **Bulk Orders:** `bulk_order(orders, label=None)`; simulated when `simulated=True`
+- **Close a Position:** `close_position(asset, limit=None)`; simulated when `simulated=True`
+- **Cancel Orders:** `cancel_orders(currency=None, kind=None, order_type=None, label=None)`; simulated
   when `simulated=True`
 - and more...
 

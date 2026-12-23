@@ -50,6 +50,4 @@ class DeribitBase:
     @property
     def api_url(self):
         """Return the full JSON-RPC API URL for the current environment."""
-        env_url = self.__ENVS[self.env]
-        url = env_url + self.__API_URL
-        return url
+        return self.__ENVS[self.env] + self.__API_URL

@@ -118,12 +118,15 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
         if self._auth_method == "asymmetric":
             if not client_id or not self._private_key:
-                txt = "Client ID or Private Key not provided. Only 'public' requests will be available."
-                warnings.warn(txt, DeribitClientWarning)
-        else:
-            if not client_id or not client_secret:
-                txt = "Client ID or Client Secret not provided. Only 'public' requests will be available."
-                warnings.warn(txt, DeribitClientWarning)
+                warnings.warn(
+                    "Client ID or Private Key not provided. Only 'public' requests will be available.",
+                    DeribitClientWarning,
+                )
+        elif not client_id or not client_secret:
+            warnings.warn(
+                "Client ID or Client Secret not provided. Only 'public' requests will be available.",
+                DeribitClientWarning,
+            )
 
     @property
     def _session(self) -> Session:
@@ -332,9 +335,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         """Return True if the access token is missing or expires within a minute."""
         if self._token_expiry is None or self._access_token is None:
             return True
-        current_time = int(time.time())
-        buffer = 60
-        return current_time >= self._token_expiry - buffer
+        return int(time.time()) >= self._token_expiry - 60
 
     def refresh_token_if_expired(self):
         """Fetch a new access token if the current one is expired."""
@@ -378,8 +379,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         if ip:
             scope_parts.append(f"ip:{ip}")
 
-        final_scope = " ".join(scope_parts)
-        return final_scope
+        return " ".join(scope_parts)
 
     def _load_private_key(self):
         """Load and cache the private key from a path, PEM content, or key object."""
@@ -453,12 +453,10 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
                 raise ValueError(
                     "Cannot generate new token without Client ID and Private Key"
                 )
-        else:
-            if not self.client_id or not self.client_secret:
-                raise ValueError(
-                    "Cannot generate new token without Client ID and Client Secret"
-                )
-        uri = self.__AUTH
+        elif not self.client_id or not self.client_secret:
+            raise ValueError(
+                "Cannot generate new token without Client ID and Client Secret"
+            )
         scope = self.create_new_scope(expires_in=expires_in)
         params: ParamsType
         if use_refresh_token_if_available and self._refresh_token:
@@ -467,29 +465,28 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
                 "refresh_token": self._refresh_token,
                 "scope": scope,
             }
+        elif self._auth_method in ("signature", "asymmetric"):
+            timestamp = int(time.time() * 1000)
+            nonce = uuid.uuid4().hex
+            data = ""
+            signature = self._generate_signature(timestamp, nonce, data)
+            params = {
+                "grant_type": "client_signature",
+                "client_id": self.client_id,
+                "timestamp": timestamp,
+                "nonce": nonce,
+                "signature": signature,
+                "data": data,
+                "scope": scope,
+            }
         else:
-            if self._auth_method in ("signature", "asymmetric"):
-                timestamp = int(time.time() * 1000)
-                nonce = uuid.uuid4().hex
-                data = ""
-                signature = self._generate_signature(timestamp, nonce, data)
-                params = {
-                    "grant_type": "client_signature",
-                    "client_id": self.client_id,
-                    "timestamp": timestamp,
-                    "nonce": nonce,
-                    "signature": signature,
-                    "data": data,
-                    "scope": scope,
-                }
-            else:
-                params = {
-                    "grant_type": "client_credentials",
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "scope": scope,
-                }
-        r = self._request(uri, params)
+            params = {
+                "grant_type": "client_credentials",
+                "client_id": self.client_id,
+                "client_secret": self.client_secret,
+                "scope": scope,
+            }
+        r = self._request(self.__AUTH, params)
         self._access_token = r["access_token"]
         self._token_expiry = int(time.time()) + r["expires_in"]
         self._refresh_token = r["refresh_token"]
@@ -497,15 +494,11 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
     def get_time(self) -> int:
         """Return the current Deribit server time in epoch milliseconds."""
-        uri = self.__GET_TIME
-        r = self._request(uri, {})
-        return r["result"]
+        return self._request(self.__GET_TIME, {})["result"]
 
     def get_status(self) -> dict:
         """Return the Deribit platform status, including any locked currencies."""
-        uri = self.__STATUS
-        r = self._request(uri, {})
-        return r
+        return self._request(self.__STATUS, {})
 
     def get_locked_currencies(self) -> list[str]:
         """Return the list of currently locked currencies."""
@@ -517,9 +510,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
     def test(self) -> dict:
         """Call the API test endpoint and return its response."""
-        uri = self.__TEST
-        r = self._request(uri, {})
-        return r
+        return self._request(self.__TEST, {})
 
     def get_api_version(self) -> str:
         """Return the Deribit API version string."""

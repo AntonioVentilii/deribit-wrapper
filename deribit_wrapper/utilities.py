@@ -33,8 +33,7 @@ def from_ts_to_dt(timestamp: int | float, milliseconds: bool = True) -> datetime
     if milliseconds:
         ts /= int(1e3)
     ts = np.minimum(ts, pd.Timestamp.max.timestamp() * 1e9 - 1e3)
-    dt = pd.to_datetime(ts)
-    return dt
+    return pd.to_datetime(ts)
 
 
 def from_dt_to_ts(date: str | datetime, milliseconds: bool = True) -> int:

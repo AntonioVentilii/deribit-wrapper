@@ -3,9 +3,10 @@
 from __future__ import absolute_import, annotations
 
 import logging
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 
-from typing import Any, Iterator, Literal, Optional, Sequence, TypeVar, overload
+from typing import Any, Literal, Optional, TypeVar, overload
 
 import pandas as pd
 from progressbar import progressbar

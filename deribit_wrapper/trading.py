@@ -200,9 +200,12 @@ class Trading(AccountManagement):
         label: Optional[str] = None,
         reduce_only: bool = False,
     ) -> dict:
-        if amount == 0:
+        if amount > 0:
+            uri, side = self.__BUY, "buy"
+        elif amount < 0:
+            uri, side = self.__SELL, "sell"
+        else:
             return {}
-        side = "buy" if amount > 0 else "sell"
         if self.simulated:
             return {
                 "info": SIMULATION_INFO,
@@ -226,9 +229,7 @@ class Trading(AccountManagement):
             params["price"] = limit
         if label:
             params["label"] = label
-        return self._order_with_error_handling(
-            self.__BUY if side == "buy" else self.__SELL, params
-        )
+        return self._order_with_error_handling(uri, params)
 
     def order(
         self,

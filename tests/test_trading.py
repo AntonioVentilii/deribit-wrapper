@@ -62,8 +62,11 @@ def test_simulated_sell_order_uses_limit_price(mocker, trading):
     last_price.assert_not_called()
 
 
-def test_zero_amount_order_is_noop(trading):
-    assert trading._order("BTC-PERPETUAL", 0) == {}
+@pytest.mark.parametrize("amount", [0, float("nan")])
+def test_an_order_without_a_side_is_noop(mocker, live_trading, amount):
+    calls = record_requests(mocker, live_trading)
+    assert live_trading._order("BTC-PERPETUAL", amount) == {}
+    assert calls == []
 
 
 def test_simulated_order_never_hits_api(mocker, trading):

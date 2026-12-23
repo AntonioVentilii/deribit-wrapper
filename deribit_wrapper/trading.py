@@ -149,7 +149,7 @@ class Trading(AccountManagement):
         if not results.empty:
             if include_order_data:
                 results = self.add_order_data(results)
-            results.sort_values("timestamp", inplace=True)
+            results = results.sort_values("timestamp")
             results["id"] = results["id"].astype(int, errors="ignore")
         return results
 

@@ -442,13 +442,16 @@ class AccountManagement(MarketData):
         for instrument, amount in orders:
             currency = self.get_base_currency(instrument)
             positions = data.setdefault(currency, {})
-            # A sum of floats can leave a tail, like 0.30000000000000004, that is no valid amount
-            positions[instrument] = round(positions.get(instrument, 0) + amount, 10)
+            positions[instrument] = positions.get(instrument, 0) + amount
         ret = {}
         for currency, simulated_positions in data.items():
             params = {
                 "currency": currency,
-                "simulated_positions": simulated_positions,
+                # A sum of floats can leave a tail, like 0.30000000000000004, that is no valid amount
+                "simulated_positions": {
+                    instrument: round(total, 10)
+                    for instrument, total in simulated_positions.items()
+                },
                 "add_positions": add_positions,
             }
             r = self._request(uri, params)

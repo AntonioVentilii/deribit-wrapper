@@ -290,7 +290,12 @@ def test_get_portfolio_margins_groups_by_base_currency(mocker, account):
 
 @pytest.mark.parametrize(
     "amounts, total",
-    [((10, 20), 30), ((30, -10), 20), ((0.1, 0.2), 0.3)],
+    [
+        ((10, 20), 30),
+        ((30, -10), 20),
+        ((0.1, 0.2), 0.3),
+        ((0.12345678906,) * 2, 0.2469135781),
+    ],
 )
 def test_get_portfolio_margins_adds_up_an_instrument(mocker, account, amounts, total):
     """Test that several orders on one instrument count for their total."""

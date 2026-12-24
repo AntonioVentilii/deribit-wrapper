@@ -37,10 +37,12 @@ All of it is in [`authentication.py`](../../deribit_wrapper/authentication.py).
   settlement are waited out, an invalid token is renewed. The failures of the whole call are counted by code, so each
   kind of retry stops after its budget.
 - **An error that is not retried is logged, and `_rejected_result` decides what the caller gets**: `{}`, or Deribit's
-  `code` and `message` for an order (`Trading._rejected_result`). Read
+  `code` and `message` for an order or a close (`Trading._rejected_result`). Read
   [`workflows/handle-an-api-error.md`](./workflows/handle-an-api-error.md) before changing it.
 - **Tokens are fetched lazily and renewed a minute before they expire** (`access_token`, `is_token_expired`), with the
-  refresh token when there is one.
+  refresh token when there is one, and with the credentials when it is refused (`get_new_token`).
+- **Tokens belong to one account on one venue.** `set_credentials` and a change of `env` drop them (`_drop_tokens`); a
+  subclass that keeps something of the venue drops it in `_on_env_change`.
 - **Error codes and tunables are named module constants.** Some have a per-client attribute that overrides them,
   validated where it is used, not where it is set (`REQUEST_TIMEOUT_SECONDS`, `_validated_timeout`, `_retry_budget`).
 - **Signatures are functions without state** in [`signing.py`](../../deribit_wrapper/signing.py); `Authentication`
@@ -51,8 +53,10 @@ All of it is in [`authentication.py`](../../deribit_wrapper/authentication.py).
 Every state-changing trading call checks `self.simulated` before any private request and returns a local result
 marked with `SIMULATION_INFO`, in the same shape as the live answer (the same keys per currency): `close_position`
 and `cancel_orders` in [`trading.py`](../../deribit_wrapper/trading.py). Argument checks and public reads may come
-first: a simulated order looks up the instrument's kind and price, a simulated cancellation the currency list that
-the live path also reads, and a comment says so where it happens.
+first: a simulated order looks up the instrument's minimum, kind and price, a simulated cancellation the currency list
+that the live path also reads, and a comment says so where it happens.
+
+An order below the instrument's minimum is refused before it is sent, live or simulated (`_too_small`).
 
 ## Errors, warnings, logging
 

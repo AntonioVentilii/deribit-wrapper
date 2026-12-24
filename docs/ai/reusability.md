@@ -56,7 +56,7 @@ or an exception (rule 4); add a line here in the same pull request when you add 
 | Method | Class | What it gives |
 | ------ | ----- | ------------- |
 | `_request(uri, params)` | `Authentication` | The one way to call the API ([`patterns.md`](./patterns.md#the-request-layer)). |
-| `_rejected_result(uri, error)` | `Authentication` | What the caller of a rejected request gets; `Trading` overrides it for the orders. |
+| `_rejected_result(uri, error)` | `Authentication` | What the caller of a rejected request gets; `Trading` overrides it for the orders and the close. |
 | `access_token` | `Authentication` | A valid token, renewed when needed. |
 | `currencies` | `MarketData` | The sorted currency codes of the venue: the default for every `currency=None`. |
 | `_currencies_or_all(currencies)` | `MarketData` | The currencies asked for, or all of them. |

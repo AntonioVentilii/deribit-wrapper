@@ -37,7 +37,8 @@ All of it is in [`authentication.py`](../../deribit_wrapper/authentication.py).
   settlement are waited out, an invalid token is renewed. The failures of the whole call are counted by code, so each
   kind of retry stops after its budget.
 - **An error that is not retried is logged, and `_rejected_result` decides what the caller gets**: `{}`, or Deribit's
-  `code` and `message` for an order or a close (`Trading._rejected_result`). Read
+  `code` and `message` for an order or a close (`Trading._rejected_result`), or a typed exception for a subaccount and
+  the margin model (`AccountManagement._rejected_result` hands the error to the method, which raises). Read
   [`workflows/handle-an-api-error.md`](./workflows/handle-an-api-error.md) before changing it.
 - **Tokens are fetched lazily and renewed a minute before they expire** (`access_token`, `is_token_expired`), with the
   refresh token when there is one, and with the credentials when it is refused (`get_new_token`).
@@ -83,15 +84,11 @@ An order below the instrument's minimum is refused before it is sent, live or si
 Found in the code today. Do not copy them. Each one needs Antonio's yes before it goes, because it changes what a
 caller sees or removes something ([`governance.md`](./governance.md#what-an-agent-must-ask-about-first)).
 
-1. **Error checks that never run**: `change_subaccount_name`, `remove_subaccount` and `_change_margin_model` in
-   [`account_management.py`](../../deribit_wrapper/account_management.py) look for an error code in the result, but
-   `_request` has already turned the error into `{}`, so their typed exceptions are never raised. They need their
-   own `_rejected_result`, as the orders have.
-2. **Constructor arguments repeated down the class chain**, in two orders (`env` first in `Authentication`,
+1. **Constructor arguments repeated down the class chain**, in two orders (`env` first in `Authentication`,
    `MarketData` and `DeribitClient`, `client_id` first in `AccountManagement` and `Trading`): a new argument has to be
    added in five places.
-3. **A demo under `if __name__ == "__main__"`** that prints, in [`core.py`](../../deribit_wrapper/core.py).
-4. **Boolean flags that switch what a function does** (rule 9): `as_list`, `wait_if_over_limit`,
+2. **A demo under `if __name__ == "__main__"`** that prints, in [`core.py`](../../deribit_wrapper/core.py).
+3. **Boolean flags that switch what a function does** (rule 9): `as_list`, `wait_if_over_limit`,
    `include_order_data`. They are public API and stay; do not add new ones.
-5. **Files over 300 lines**: the four topic modules and three test files. Their caps are in
+4. **Files over 300 lines**: the four topic modules and three test files. Their caps are in
    [`check-file-length.sh`](../../.github/scripts/check-file-length.sh) and only go down.

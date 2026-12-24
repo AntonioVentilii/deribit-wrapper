@@ -392,8 +392,10 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             # a str without a PEM header is a path, not key material
             if isinstance(pkey, str) and "-----BEGIN" not in pkey:
                 if not os.path.isfile(pkey):
+                    # The value may be the key itself without its header, so only a hint is shown
                     raise ValueError(
-                        f"private_key is neither PEM content nor a readable file: {pkey!r}"
+                        "private_key is neither PEM content nor a readable file: "
+                        f"{len(pkey)} characters, ending in {pkey[-4:]!r}."
                     )
                 with open(pkey, "rb") as f:
                     pkey_bytes = f.read()

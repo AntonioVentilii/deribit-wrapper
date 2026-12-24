@@ -287,6 +287,14 @@ def test_private_key_path_that_does_not_exist_is_reported(tmp_path):
         auth._generate_signature(1, "nonce")
 
 
+def test_private_key_without_its_header_is_not_shown_whole():
+    """Test that the error only hints at a value that may be the key itself."""
+    auth = Authentication(env="test", client_id="id", private_key="A" * 60 + "wxyz")
+    with pytest.raises(ValueError, match="64 characters, ending in 'wxyz'") as excinfo:
+        auth._generate_signature(1, "nonce")
+    assert "AA" not in str(excinfo.value)
+
+
 def test_private_key_loaded_from_file_path(tmp_path):
     from cryptography.hazmat.primitives.asymmetric import ed25519
 

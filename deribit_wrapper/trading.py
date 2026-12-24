@@ -4,6 +4,7 @@ from __future__ import absolute_import, annotations
 
 import logging
 
+import math
 import time
 from datetime import datetime
 
@@ -227,6 +228,18 @@ class Trading(AccountManagement):
             ret = self._order_with_error_handling(uri, params)
         return ret
 
+    def _too_small(self, asset: str, amount: float | int) -> dict:
+        """Return the error of an amount below the instrument's minimum, or an empty dict."""
+        # Without a minimum to compare with, the order goes on: Deribit checks it anyway
+        minimum = self.get_instrument(asset).get("min_trade_amount", 0)
+        size = abs(amount)
+        # isclose, because a sum of floats can land just under the minimum it stands for
+        if size == 0 or size >= minimum or math.isclose(size, minimum):
+            return {}
+        return {
+            "error": f"Amount {amount} is below the minimum of {minimum} for {asset}."
+        }
+
     def order(
         self,
         asset: str,
@@ -235,14 +248,13 @@ class Trading(AccountManagement):
         label: Optional[str] = None,
         reduce_only: bool = False,
     ) -> dict:
-        """Place an order after a minimum-size check.
+        """Place an order, unless its amount is below the instrument's minimum.
 
         Placement errors are returned as {'error': ...}; when Deribit rejects the order,
         the result also carries its 'code' and 'message'.
         """
-        self.check_min_trade_amount([(asset, amount)])
         try:
-            ret = self._order(
+            ret = self._too_small(asset, amount) or self._order(
                 asset, amount, limit=limit, label=label, reduce_only=reduce_only
             )
         # pylint: disable=broad-except
@@ -262,16 +274,20 @@ class Trading(AccountManagement):
         return ret
 
     def bulk_order(self, orders: OrdersType, label: Optional[str] = None) -> list[dict]:
-        """Place multiple market or limit orders sequentially."""
-        self.check_min_trade_amount(orders)
+        """Place multiple market or limit orders sequentially.
+
+        An order below its instrument's minimum is not sent: its result is {'error': ...}.
+        """
+        # All looked up first: a lookup that fails halfway would lose the results of the orders already sent
+        refusals = [self._too_small(order[0], order[1]) for order in orders]
         ret = []
-        for order in orders:
+        for order, refusal in zip(orders, refusals):
             if len(order) == 2:
                 asset, amount = order
                 limit = None
             else:
                 asset, amount, limit = order
-            ret.append(self._order(asset, amount, limit=limit, label=label))
+            ret.append(refusal or self._order(asset, amount, limit=limit, label=label))
         return ret
 
     def close_position(self, asset: str, limit: Optional[float | int] = None) -> dict:

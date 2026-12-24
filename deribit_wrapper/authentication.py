@@ -61,12 +61,12 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         self._private_key_password = private_key_password
         self._loaded_private_key: Any = None
         self._auth_method = auth_method
-        self.set_credentials(
-            client_id, client_secret, private_key=private_key, auth_method=auth_method
-        )
         self._access_token: str | None = None
         self._token_expiry: int | None = None
         self._refresh_token: str | None = None
+        self.set_credentials(
+            client_id, client_secret, private_key=private_key, auth_method=auth_method
+        )
         self._http_session: Session | None = None
         self.unavailable_max_attempts = UNAVAILABLE_MAX_ATTEMPTS
         self.unavailable_wait_seconds = UNAVAILABLE_WAIT_SECONDS
@@ -115,6 +115,7 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
 
         self._client_id = client_id
         self._client_secret = client_secret
+        self._drop_tokens()
 
         if self._auth_method == "asymmetric":
             if not client_id or not self._private_key:
@@ -124,6 +125,16 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
             if not client_id or not client_secret:
                 txt = "Client ID or Client Secret not provided. Only 'public' requests will be available."
                 warnings.warn(txt, DeribitClientWarning)
+
+    def _drop_tokens(self) -> None:
+        # A token stays valid for the account and environment that issued it, so
+        # keeping it across a change would send orders there
+        self._access_token = None
+        self._token_expiry = None
+        self._refresh_token = None
+
+    def _on_env_change(self) -> None:
+        self._drop_tokens()
 
     @property
     def _session(self) -> Session:

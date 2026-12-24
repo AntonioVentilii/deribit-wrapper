@@ -45,7 +45,11 @@ class DeribitBase:
         if value == self._env:
             return
         self._env = value
+        self._on_env_change()
         logger.warning("Environment changed to %s.", self.env)
+
+    def _on_env_change(self) -> None:
+        """Forget what belongs to the previous environment; subclasses that hold any override it."""
 
     @property
     def api_url(self):

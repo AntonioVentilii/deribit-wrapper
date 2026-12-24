@@ -160,8 +160,8 @@ class Trading(AccountManagement):
         return self.get_trade_history(include_order_data=include_order_data)
 
     def _rejected_result(self, uri: str, error: dict) -> dict:
-        # an empty result would read as an accepted order
-        if uri in (self.__BUY, self.__SELL):
+        # an empty result would read as an accepted order, or as a closed position
+        if uri in (self.__BUY, self.__SELL, self.__CLOSE_POSITION):
             return {"error": error.get("message"), **error}
         return super()._rejected_result(uri, error)
 
@@ -275,7 +275,10 @@ class Trading(AccountManagement):
         return ret
 
     def close_position(self, asset: str, limit: Optional[float | int] = None) -> dict:
-        """Close a position at market, or at a limit price if given; simulated when simulated=True."""
+        """Close a position at market, or at a limit price if given; simulated when simulated=True.
+
+        When Deribit rejects it, the result is {'error': ...} with its 'code' and 'message'.
+        """
         if self.simulated:
             ret = {
                 "info": SIMULATION_INFO,

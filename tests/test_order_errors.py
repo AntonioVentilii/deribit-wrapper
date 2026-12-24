@@ -72,3 +72,11 @@ def test_bulk_order_reports_each_rejection_and_goes_on(mocker, live_trading):
 def test_rejected_read_still_returns_an_empty_result(mocker, live_trading):
     reject_requests(mocker, live_trading, {"code": 10020, "message": "not_found"})
     assert live_trading._request("/private/get_order_state", {}) == {}
+
+
+@pytest.mark.parametrize("limit", [None, 42000.0])
+def test_rejected_close_returns_the_venue_error(mocker, live_trading, limit):
+    error = {"code": 11094, "message": "internal_server_error"}
+    reject_requests(mocker, live_trading, error)
+    ret = live_trading.close_position("BTC-PERPETUAL", limit=limit)
+    assert ret == {"error": "internal_server_error", **error}

@@ -1,3 +1,4 @@
+import json
 import os
 from unittest import TestCase, skipIf
 from unittest.mock import patch
@@ -316,3 +317,66 @@ def test_request_timeout_accepts_a_float(auth_instance):
     """Test that a sub-second timeout is allowed."""
     auth_instance.request_timeout = 0.5
     assert auth_instance._validated_timeout() == 0.5
+
+
+def _log_tokens(client, mocker):
+    """Answer every request of a client; return the hosts and headers of its private calls."""
+    private_calls = []
+
+    def answer(url, data, headers, timeout):
+        request = json.loads(data)
+        if request["method"] != "/public/auth":
+            private_calls.append((url, headers["Authorization"]))
+            return mocker.Mock(json=lambda: {"result": {}})
+        login = request["params"].get("client_id", "refreshed")
+        tokens = {
+            "access_token": f"{login}@{url}",
+            "expires_in": 900,
+            "refresh_token": "refresh",
+        }
+        return mocker.Mock(json=lambda: {"result": tokens})
+
+    client._http_session = mocker.Mock(post=answer)
+    return private_calls
+
+
+def test_new_credentials_log_in_again(mocker):
+    """Test that a private call after set_credentials goes to the new account."""
+    client = Authentication(env="test", client_id="old", client_secret="secret")
+    calls = _log_tokens(client, mocker)
+    client._request("/private/buy", {})
+    client.set_credentials("new", "secret")
+    client._request("/private/buy", {})
+    url = client.api_url
+    assert calls == [(url, f"bearer old@{url}"), (url, f"bearer new@{url}")]
+
+
+def test_new_environment_logs_in_again(mocker):
+    """Test that the token of an environment is never sent to the other one."""
+    client = Authentication(env="test", client_id="id", client_secret="secret")
+    calls = _log_tokens(client, mocker)
+    client._request("/private/buy", {})
+    client.env = "prod"
+    client._request("/private/buy", {})
+    assert calls[1] == (client.api_url, f"bearer id@{client.api_url}")
+
+
+def test_same_environment_keeps_the_token(mocker):
+    """Test that setting the environment already in use does not log in again."""
+    client = Authentication(env="test", client_id="id", client_secret="secret")
+    _log_tokens(client, mocker)
+    token = client.access_token
+    client.env = "test"
+    assert client._access_token == token
+
+
+def test_removed_credentials_stop_private_calls(mocker):
+    """Test that a client without credentials no longer acts on the old account."""
+    client = Authentication(env="test", client_id="old", client_secret="secret")
+    calls = _log_tokens(client, mocker)
+    client._request("/private/buy", {})
+    with pytest.warns(DeribitClientWarning):
+        client.set_credentials(None)
+    with pytest.raises(ValueError, match="without Client ID"):
+        client._request("/private/buy", {})
+    assert len(calls) == 1

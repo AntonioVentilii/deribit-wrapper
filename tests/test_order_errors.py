@@ -14,7 +14,7 @@ def reject_requests(mocker, client, error):
         new_callable=mocker.PropertyMock,
         return_value="token",
     )
-    mocker.patch.object(client, "check_min_trade_amount", return_value=True)
+    mocker.patch.object(client, "get_instrument", return_value={})
     return session.post
 
 

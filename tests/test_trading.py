@@ -94,7 +94,7 @@ def test_live_order_empty_label_dropped(mocker, live_trading):
 
 
 def test_order_swallows_exceptions(mocker, trading):
-    mocker.patch.object(trading, "check_min_trade_amount", return_value=True)
+    mocker.patch.object(trading, "_too_small", return_value={})
     mocker.patch.object(trading, "_order", side_effect=RuntimeError("boom"))
     ret = trading.order("BTC-PERPETUAL", 1)
     assert ret == {"error": "boom"}
@@ -108,7 +108,7 @@ def test_market_order_delegates_to_order(mocker, trading):
 
 
 def test_bulk_order_mixes_market_and_limit(mocker, trading):
-    mocker.patch.object(trading, "check_min_trade_amount", return_value=True)
+    mocker.patch.object(trading, "_too_small", return_value={})
     submitted = []
     mocker.patch.object(
         trading,

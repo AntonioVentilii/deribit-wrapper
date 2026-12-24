@@ -288,6 +288,23 @@ def test_get_portfolio_margins_groups_by_base_currency(mocker, account):
     assert by_currency["ETH"]["simulated_positions"] == {"ETH-PERPETUAL": 3.0}
 
 
+@pytest.mark.parametrize(
+    "amounts, total",
+    [
+        ((10, 20), 30),
+        ((30, -10), 20),
+        ((0.1, 0.2), 0.3),
+        ((0.12345678906,) * 2, 0.2469135781),
+    ],
+)
+def test_get_portfolio_margins_adds_up_an_instrument(mocker, account, amounts, total):
+    """Test that several orders on one instrument count for their total."""
+    mocker.patch.object(account, "get_base_currency", return_value="BTC")
+    calls = record_requests(mocker, account)
+    account.get_portfolio_margins([("BTC-PERPETUAL", amount) for amount in amounts])
+    assert calls[0][1]["simulated_positions"] == {"BTC-PERPETUAL": total}
+
+
 def test_check_if_margin_model_change_is_possible(mocker, account):
     columns = pd.MultiIndex.from_tuples(
         [("new_state", "initial_margin_rate"), ("new_state", "maintenance_margin_rate")]

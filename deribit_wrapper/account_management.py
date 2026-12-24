@@ -433,19 +433,25 @@ class AccountManagement(MarketData):
     def get_portfolio_margins(
         self, orders: list[MarketOrderType], add_positions: bool = True
     ) -> dict:
-        """Return portfolio margins for simulated positions, grouped by currency."""
+        """Return portfolio margins for simulated positions, grouped by currency.
+
+        Orders on the same instrument are added up.
+        """
         uri = self.__GET_PORTFOLIO_MARGINS
         data: dict[str, dict[str, float]] = {}
         for instrument, amount in orders:
             currency = self.get_base_currency(instrument)
-            if currency not in data:
-                data[currency] = {}
-            data[currency][instrument] = amount
+            positions = data.setdefault(currency, {})
+            positions[instrument] = positions.get(instrument, 0) + amount
         ret = {}
         for currency, simulated_positions in data.items():
             params = {
                 "currency": currency,
-                "simulated_positions": simulated_positions,
+                # A sum of floats can leave a tail, like 0.30000000000000004, that is no valid amount
+                "simulated_positions": {
+                    instrument: round(total, 10)
+                    for instrument, total in simulated_positions.items()
+                },
                 "add_positions": add_positions,
             }
             r = self._request(uri, params)

@@ -227,9 +227,8 @@ def test_refused_refresh_token_falls_back_to_the_credentials(auth_instance, mock
     grants = []
 
     def answer(url, data, headers, timeout):
-        grant = json.loads(data)["params"]["grant_type"]
-        grants.append(grant)
-        if grant == "refresh_token":
+        grants.append(json.loads(data)["params"]["grant_type"])
+        if grants[-1] == "refresh_token":
             error = {"code": 13009, "data": {"reason": "invalid_token"}}
             return mocker.Mock(json=lambda: {"error": error})
         return mocker.Mock(json=lambda: {"result": token_mock_response})

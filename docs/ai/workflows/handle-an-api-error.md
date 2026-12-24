@@ -11,8 +11,8 @@ so on a trading or account call the behaviour is Antonio's decision: ask before 
    - A request can recover from it (a rate limit, an expired token, the venue unavailable): add the constant, a branch
      in `_can_retry`, and a method that waits and returns whether to send again, as `_wait_out_settlement` does.
    - The caller has to see it: return it from the `_rejected_result` of the class that owns the endpoint, as `Trading`
-     does for the orders and the close. Checking `r.get("code")` after `_request` finds nothing for any other endpoint (anti-pattern
-     1 in [`patterns.md`](../patterns.md#anti-patterns)).
+     does for the orders and the close. Checking `r.get("code")` after `_request` finds nothing for any other endpoint
+     (anti-pattern 1 in [`patterns.md`](../patterns.md#anti-patterns)).
 3. **Retries are bounded.** `_request` counts the failures of the whole call by code and passes the count. A new retry
    has a budget: a constant, with a per-client override when a caller may want another one. A retry never calls
    `_request` itself, or it would start a new budget.

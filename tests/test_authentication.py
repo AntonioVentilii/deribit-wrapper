@@ -1,3 +1,4 @@
+import json
 import os
 from unittest import TestCase, skipIf
 from unittest.mock import patch
@@ -219,3 +220,33 @@ def test_request_timeout_accepts_a_float(auth_instance):
     """Test that a sub-second timeout is allowed."""
     auth_instance.request_timeout = 0.5
     assert auth_instance._validated_timeout() == 0.5
+
+
+def test_refused_refresh_token_falls_back_to_the_credentials(auth_instance, mocker):
+    """Test that a client whose refresh token is refused logs in again by itself."""
+    grants = []
+
+    def answer(url, data, headers, timeout):
+        grant = json.loads(data)["params"]["grant_type"]
+        grants.append(grant)
+        if grant == "refresh_token":
+            error = {"code": 13009, "data": {"reason": "invalid_token"}}
+            return mocker.Mock(json=lambda: {"error": error})
+        return mocker.Mock(json=lambda: {"result": token_mock_response})
+
+    auth_instance._http_session = mocker.Mock(post=answer)
+    auth_instance._refresh_token = "refused"
+    assert auth_instance.get_new_token() == "new_access_token"
+    assert grants == ["refresh_token", "client_credentials"]
+    assert auth_instance._refresh_token == "new_refresh_token"
+
+
+def test_refused_credentials_are_tried_once(auth_instance, mocker):
+    """Test that a login refused after the refresh token does not start over."""
+    session = mocker.Mock()
+    session.post.return_value.json.return_value = {"error": {"code": 13004}}
+    auth_instance._http_session = session
+    auth_instance._refresh_token = "refused"
+    with pytest.raises(KeyError):
+        auth_instance.get_new_token()
+    assert session.post.call_count == 2

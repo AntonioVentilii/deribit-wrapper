@@ -443,7 +443,8 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
         uri = self.__AUTH
         scope = self.create_new_scope(expires_in=expires_in)
         params: ParamsType
-        if use_refresh_token_if_available and self._refresh_token:
+        refreshing = use_refresh_token_if_available and self._refresh_token
+        if refreshing:
             params = {
                 "grant_type": "refresh_token",
                 "refresh_token": self._refresh_token,
@@ -472,6 +473,10 @@ class Authentication(DeribitBase):  # pylint: disable=too-many-instance-attribut
                     "scope": scope,
                 }
         r = self._request(uri, params)
+        if refreshing and "access_token" not in r:
+            # A refused refresh token is refused every time, so it must not be kept
+            self._refresh_token = None
+            return self.get_new_token(expires_in=expires_in)
         self._access_token = r["access_token"]
         self._token_expiry = int(time.time()) + r["expires_in"]
         self._refresh_token = r["refresh_token"]

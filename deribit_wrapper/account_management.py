@@ -20,6 +20,7 @@ from .exceptions import (
     SubaccountAlreadyRemoved,
     InvalidMarginModelError,
     InvalidParameterForRequest,
+    RequestError,
 )
 from .market_data import MarketData
 from .utilities import (
@@ -211,6 +212,16 @@ class AccountManagement(MarketData):
         r = self._request(uri, {})
         return r
 
+    def _rejected_result(self, uri: str, error: dict) -> dict:
+        # the methods of these endpoints turn the error into a typed exception
+        if uri in (
+            self.__CHANGE_SUBACCOUNT_NAME,
+            self.__REMOVE_SUBACCOUNT,
+            self.__CHANGE_MARGIN_MODEL,
+        ):
+            return error
+        return super()._rejected_result(uri, error)
+
     def change_subaccount_name(self, subaccount_id: int, name: str) -> dict:
         """Rename a subaccount, mapping API errors to typed exceptions."""
         if len(name) > 32:
@@ -237,6 +248,11 @@ class AccountManagement(MarketData):
                 f"Error changing subaccount name to '{name}': {data}."
             )
 
+        if error_code is not None:
+            raise SubaccountError(
+                f"Error changing subaccount name to '{name}': {r.get('message')}."
+            )
+
         return r
 
     def remove_subaccount(
@@ -252,28 +268,27 @@ class AccountManagement(MarketData):
         # Error code 12006: remove subaccount over limit
         if error_code == 12006:
             wait = error_data.get("wait", 1)
-            if wait_if_over_limit:
-                logger.warning(
-                    "Waiting %s before removing subaccount %s.",
-                    seconds_to_hms(wait),
-                    subaccount_id,
-                )
-                time.sleep(wait)
-                r = self._request(uri, params)
-            else:
+            if not wait_if_over_limit:
                 raise WaitRequiredError(
                     f"Wait {wait} seconds before removing subaccount {subaccount_id}."
                 )
+            logger.warning(
+                "Waiting %s before removing subaccount %s.",
+                seconds_to_hms(wait),
+                subaccount_id,
+            )
+            time.sleep(wait)
+            return self.remove_subaccount(subaccount_id)
 
         # Error code 12007: subaccount not removable
-        elif error_code == 12007:
+        if error_code == 12007:
             reason = error_data.get("reason")
             raise SubaccountNotRemovable(
                 f"Subaccount {subaccount_id} is not removable: {reason}."
             )
 
         # Error code 13009: unauthorized
-        elif error_code == 13009:
+        if error_code == 13009:
             reason = error_data.get("reason")
             if reason == "already_removed":
                 raise SubaccountAlreadyRemoved(
@@ -281,6 +296,11 @@ class AccountManagement(MarketData):
                 )
             raise SubaccountError(
                 f"Unauthorized to remove subaccount {subaccount_id}: {reason}."
+            )
+
+        if error_code is not None:
+            raise SubaccountError(
+                f"Error removing subaccount {subaccount_id}: {r.get('message')}."
             )
 
         return r
@@ -313,6 +333,11 @@ class AccountManagement(MarketData):
                 )
             raise InvalidParameterForRequest(
                 f"Invalid params for request {uri} with param {param}: {reason}"
+            )
+
+        if error_code is not None:
+            raise RequestError(
+                f"Margin model change to {margin_model} rejected: {r.get('message')} {error_data}"
             )
 
         df = create_multilevel_df(r)

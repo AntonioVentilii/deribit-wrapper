@@ -335,7 +335,7 @@ class MarketData(Authentication):
         self, currency: str, n: int, ref_date: Optional[datetime] = None
     ) -> str | None:
         """Return the nth future by expiry after a margin past the reference date."""
-        ref_date = ref_date or pd.Timestamp.now()
+        ref_date = ref_date or pd.Timestamp.now(tz="UTC")
         margin = ref_date + pd.DateOffset(days=1, hours=1)
         futures = self.get_future_instruments(currencies=currency)
         ret = None
